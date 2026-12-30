@@ -551,3 +551,10 @@ def test_job_progress_ws_events_and_api(mock_comfy_url, monkeypatch):
     assert "progress" in jdata
     for key in ("percent", "step", "max_steps", "node_label", "phase", "elapsed_sec"):
         assert key in jdata["progress"]
+
+
+def test_pause_resume_local_comfyui_guards():
+    assert server._pause_local_comfyui("http://remote-host:8188") is None
+    assert server._pause_local_comfyui("https://example.com:8188") is None
+    assert server._resume_local_comfyui(None) is None
+

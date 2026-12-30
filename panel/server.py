@@ -10,6 +10,7 @@ import os
 import re
 import secrets
 import shutil
+import signal
 import subprocess
 import sys
 import threading
@@ -18,6 +19,7 @@ import uuid
 import zipfile
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlparse
 
 import httpx
 import markdown as md_lib
@@ -1082,7 +1084,108 @@ def _copy_best_lora(output_dir: Path, safe_name: str) -> str:
     return target.name
 
 
-def _monitor_training(proc: subprocess.Popen[Any], log_fh: Any, safe_name: str, output_dir: Path) -> None:
+def _find_local_comfyui_procs() -> list[tuple[int, list[str]]]:
+    proc_dir = Path("/proc")
+    if not proc_dir.is_dir():
+        return []
+    me = os.getpid()
+    parent = os.getppid()
+    found: list[tuple[int, list[str]]] = []
+    for entry in proc_dir.iterdir():
+        if not entry.name.isdigit():
+            continue
+        pid = int(entry.name)
+        if pid in (me, parent):
+            continue
+        try:
+            raw = (entry / "cmdline").read_bytes()
+        except OSError:
+            continue
+        args = [a.decode("utf-8", "replace") for a in raw.split(b"\x00") if a]
+        if not args:
+            continue
+        exe = os.path.basename(args[0]).lower()
+        if "python" not in exe:
+            continue
+        if any(a.replace("\\", "/").endswith("ComfyUI/main.py") for a in args[1:]):
+            found.append((pid, args))
+    return found
+
+
+def _pause_local_comfyui(comfy_url: str) -> list[str] | None:
+    parsed = urlparse(comfy_url)
+    host = (parsed.hostname or "").lower()
+    if host not in {"127.0.0.1", "localhost", "::1"}:
+        return None
+    procs = _find_local_comfyui_procs()
+    if not procs:
+        return None
+    saved_cmd = list(procs[0][1])
+    pids = [pid for pid, _ in procs]
+    for pid in pids:
+        try:
+            os.kill(pid, signal.SIGTERM)
+        except OSError:
+            pass
+    deadline = time.time() + 5.0
+    while time.time() < deadline:
+        alive = []
+        for pid in pids:
+            try:
+                os.kill(pid, 0)
+                alive.append(pid)
+            except OSError:
+                pass
+        if not alive:
+            break
+        time.sleep(0.2)
+    else:
+        for pid in pids:
+            try:
+                os.kill(pid, signal.SIGKILL)
+            except OSError:
+                pass
+        time.sleep(0.3)
+    return saved_cmd
+
+
+def _resume_local_comfyui(saved_cmd: list[str] | None) -> None:
+    if not saved_cmd:
+        return
+    if _find_local_comfyui_procs():
+        return
+    log_dir = get_log_dir()
+    log_dir.mkdir(parents=True, exist_ok=True)
+    log_path = log_dir / "comfyui.log"
+    try:
+        log_fh = open(log_path, "ab")
+    except OSError:
+        return
+    try:
+        subprocess.Popen(
+            saved_cmd,
+            start_new_session=True,
+            stdin=subprocess.DEVNULL,
+            stdout=log_fh,
+            stderr=subprocess.STDOUT,
+            env=os.environ.copy(),
+        )
+    except OSError:
+        pass
+    finally:
+        try:
+            log_fh.close()
+        except OSError:
+            pass
+
+
+def _monitor_training(
+    proc: subprocess.Popen[Any],
+    log_fh: Any,
+    safe_name: str,
+    output_dir: Path,
+    paused_comfy_cmd: list[str] | None = None,
+) -> None:
     try:
         rc = proc.wait()
     finally:
@@ -1098,6 +1201,9 @@ def _monitor_training(proc: subprocess.Popen[Any], log_fh: Any, safe_name: str, 
             copied = _copy_best_lora(output_dir, safe_name)
         except Exception as exc:
             err_msg = f"Copie du LoRA impossible : {exc}"
+
+    if paused_comfy_cmd:
+        _resume_local_comfyui(paused_comfy_cmd)
 
     with _TRAINING_LOCK:
         if _TRAINING_STATE.get("proc") is proc:
@@ -1197,16 +1303,23 @@ async def api_training_start(payload: TrainingConfigRequest) -> dict[str, Any]:
     yaml_path.write_text(yaml_text, encoding="utf-8")
     log_path = log_dir / "training.log"
 
-    # Best-effort VRAM release from ComfyUI before training
+    # Best-effort interrupt + VRAM release, then pause local ComfyUI to free host RAM/VRAM
     comfy_url = get_comfy_url()
     try:
         async with httpx.AsyncClient(timeout=5.0) as client:
+            await client.post(f"{comfy_url}/interrupt")
             await client.post(f"{comfy_url}/free", json={"unload_models": True, "free_memory": True})
     except Exception:
         pass
+    paused_comfy_cmd = _pause_local_comfyui(comfy_url)
 
     venv_py = ai_dir / ".venv" / "bin" / "python"
     py_bin = str(venv_py) if venv_py.is_file() and os.access(venv_py, os.X_OK) else sys.executable
+
+    train_env = os.environ.copy()
+    train_env["MALLOC_TRIM_THRESHOLD_"] = "65536"
+    train_env["PYTORCH_CUDA_ALLOC_CONF"] = "expandable_segments:True"
+    train_env["PYTHONUNBUFFERED"] = "1"
 
     log_fh = open(log_path, "w", encoding="utf-8")
     try:
@@ -1215,10 +1328,12 @@ async def api_training_start(payload: TrainingConfigRequest) -> dict[str, Any]:
             cwd=str(ai_dir),
             stdout=log_fh,
             stderr=subprocess.STDOUT,
-            env=os.environ.copy(),
+            env=train_env,
         )
     except Exception as exc:
         log_fh.close()
+        if paused_comfy_cmd:
+            _resume_local_comfyui(paused_comfy_cmd)
         raise HTTPException(status_code=500, detail=f"Impossible de démarrer ai-toolkit : {exc}") from exc
 
     with _TRAINING_LOCK:
@@ -1234,13 +1349,18 @@ async def api_training_start(payload: TrainingConfigRequest) -> dict[str, Any]:
             "error": "",
         })
 
-    threading.Thread(target=_monitor_training, args=(new_proc, log_fh, safe_name, out_dir), daemon=True).start()
+    threading.Thread(
+        target=_monitor_training,
+        args=(new_proc, log_fh, safe_name, out_dir, paused_comfy_cmd),
+        daemon=True,
+    ).start()
     return {
         "started": True,
         "name": safe_name,
         "variant": payload.variant,
         "yaml_path": str(yaml_path),
         "log_path": str(log_path),
+        "comfy_paused": bool(paused_comfy_cmd),
     }
 
 
