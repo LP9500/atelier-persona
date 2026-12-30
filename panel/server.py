@@ -49,7 +49,7 @@ DOC_CATALOG: list[tuple[str, str]] = [
     ("08-edition-img2img", "08. Édition d'images (Img2Img)"),
     ("09-carrousels", "09. Créer des carrousels"),
     ("10-video", "10. Générer des vidéos"),
-    ("11-motion-control", "11. Motion Control (expérimental)"),
+    ("11-motion-control", "11. Motion Control (Wan 2.2 14B)"),
     ("12-utiliser-le-panneau", "12. Utiliser le panneau de contrôle"),
     ("13-bonnes-pratiques-ethique-legal", "13. Bonnes pratiques, éthique et légal"),
 ]
@@ -108,7 +108,7 @@ def _is_video_filename(name: str) -> bool:
     return Path(name).suffix.lower() in {".mp4", ".webm", ".mov", ".mkv", ".avi", ".gif"}
 
 
-app = FastAPI(title="Atelier Persona", version="1.0.0")
+app = FastAPI(title="Atelier Persona", version="2.0.0")
 
 
 @app.middleware("http")
@@ -332,6 +332,23 @@ def _collect_outputs(entry: dict[str, Any], prompt_id: str, prefix_hint: str = "
     return items
 
 
+def _collect_texts(entry: dict[str, Any]) -> list[str]:
+    texts: list[str] = []
+    outputs = entry.get("outputs", {}) or {}
+    for _, node_out in outputs.items():
+        if not isinstance(node_out, dict):
+            continue
+        raw_texts = node_out.get("text")
+        if isinstance(raw_texts, list):
+            for t in raw_texts:
+                s = str(t).strip()
+                if s:
+                    texts.append(s)
+        elif isinstance(raw_texts, str) and raw_texts.strip():
+            texts.append(raw_texts.strip())
+    return texts
+
+
 @app.get("/api/jobs/{prompt_id}", dependencies=[Depends(require_auth)])
 async def api_job(prompt_id: str) -> dict[str, Any]:
     try:
@@ -354,12 +371,14 @@ async def api_job(prompt_id: str) -> dict[str, Any]:
                         "prompt_id": prompt_id,
                         "status": "error",
                         "outputs": [],
+                        "texts": [],
                         "messages": status_info.get("messages", []),
                     }
                 return {
                     "prompt_id": prompt_id,
                     "status": "done",
                     "outputs": _collect_outputs(entry, prompt_id),
+                    "texts": _collect_texts(entry),
                 }
 
             queue_resp = await client.get(f"{comfy_url}/queue")
@@ -553,22 +572,28 @@ class TrainingConfigRequest(BaseModel):
     trigger: str = "ohwx_persona"
     dataset_path: str = "/workspace/datasets/persona_v1"
     output_dir: str = "/workspace/lora_output"
-    steps: int = 2000
+    steps: int = 1500
+    variant: str = "krea2_turbo"
 
 
 @app.post("/api/training/config", dependencies=[Depends(require_auth)])
 async def api_training_config(payload: TrainingConfigRequest) -> PlainTextResponse:
-    yaml_text = render_training_yaml(
-        name=payload.name,
-        trigger=payload.trigger,
-        dataset_path=payload.dataset_path,
-        output_dir=payload.output_dir,
-        steps=payload.steps,
-    )
+    try:
+        yaml_text = render_training_yaml(
+            name=payload.name,
+            trigger=payload.trigger,
+            dataset_path=payload.dataset_path,
+            output_dir=payload.output_dir,
+            steps=payload.steps,
+            variant=payload.variant,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    fname = "krea2_raw_lora_config.yaml" if payload.variant == "krea2_raw" else "krea2_lora_config.yaml"
     return PlainTextResponse(
         content=yaml_text,
         media_type="application/x-yaml",
-        headers={"Content-Disposition": 'attachment; filename="flux_lora_config.yaml"'},
+        headers={"Content-Disposition": f'attachment; filename="{fname}"'},
     )
 
 

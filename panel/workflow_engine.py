@@ -182,6 +182,14 @@ def coerce_param(spec: dict[str, Any], raw_value: Any, rng: random.Random | None
             raise ValueError(f"Seed invalide : {num}")
         return num
 
+    if ptype == "bool":
+        if isinstance(val, bool):
+            return val
+        if isinstance(val, (int, float)):
+            return bool(val)
+        s = str(val if val is not None else "").strip().lower()
+        return s in ("true", "1", "yes", "on", "oui")
+
     if ptype == "select":
         options = spec.get("options", [])
         if options and isinstance(options[0], int):
@@ -223,19 +231,35 @@ def apply_params(
                 orphan_nodes=cfg.get("orphan_nodes"),
             )
 
-    # Apply values to remaining nodes.
+    # Apply values to remaining nodes (supports single 'target' or list 'targets').
     for spec in module.get("params", []):
-        target = spec.get("target")
-        if not target:
-            continue
-        node_id, input_name = str(target[0]), target[1]
-        if node_id not in result:
-            continue
         if spec["type"] == "lora" and not resolved[spec["name"]]:
             continue
         if spec.get("optional") and not resolved[spec["name"]]:
             continue
-        result[node_id]["inputs"][input_name] = resolved[spec["name"]]
+        targets = list(spec.get("targets") or [])
+        if spec.get("target"):
+            targets.append(spec["target"])
+        for target in targets:
+            node_id, input_name = str(target[0]), target[1]
+            if node_id in result:
+                result[node_id]["inputs"][input_name] = resolved[spec["name"]]
+
+    # Handle Wan 2.2 MoE high/low noise step splitting across two KSamplerAdvanced nodes.
+    split_cfg = module.get("split_steps")
+    if split_cfg and split_cfg.get("param") in resolved:
+        total = int(resolved[split_cfg["param"]])
+        half = max(1, total // 2)
+        high_id = str(split_cfg["high_node"])
+        low_id = str(split_cfg["low_node"])
+        if high_id in result:
+            result[high_id]["inputs"]["steps"] = total
+            result[high_id]["inputs"]["start_at_step"] = 0
+            result[high_id]["inputs"]["end_at_step"] = half
+        if low_id in result:
+            result[low_id]["inputs"]["steps"] = total
+            result[low_id]["inputs"]["start_at_step"] = half
+            result[low_id]["inputs"]["end_at_step"] = total
 
     # Bypass optional nodes (e.g. LoraLoaderModelOnly when lora_name is empty).
     for node_id, cfg in module.get("optional_nodes", {}).items():
@@ -329,9 +353,16 @@ def render_training_yaml(
     trigger: str,
     dataset_path: str,
     output_dir: str,
-    steps: int = 2000,
+    steps: int = 1500,
+    variant: str = "krea2_turbo",
 ) -> str:
-    template = (TRAINING_DIR / "flux_lora_ai_toolkit.yaml").read_text(encoding="utf-8")
+    templates = {
+        "krea2_turbo": "krea2_turbo_lora_ai_toolkit.yaml",
+        "krea2_raw": "krea2_raw_lora_ai_toolkit.yaml",
+    }
+    if variant not in templates:
+        raise ValueError(f"Variante d'entraînement inconnue : {variant}")
+    template = (TRAINING_DIR / templates[variant]).read_text(encoding="utf-8")
     safe_name = _SAFE_SEGMENT_RE.sub("_", (name or "persona_v1").strip()).strip("_") or "persona_v1"
     safe_trigger = _SAFE_SEGMENT_RE.sub("_", (trigger or "ohwx_persona").strip()).strip("_") or "ohwx_persona"
     safe_steps = max(250, min(int(steps), 10000))

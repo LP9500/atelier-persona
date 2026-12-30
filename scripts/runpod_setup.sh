@@ -58,12 +58,13 @@ pkill -f "uvicorn server:app" 2>/dev/null || true
   echo "Panneau démarré sur le port 8080 (PID $!, log : ${LOG_DIR}/panel.log)"
 )
 
-# 2. Cloner ComfyUI sur le disque local rapide (/opt/ComfyUI)
+# 2. Cloner (ou mettre à jour) ComfyUI sur le disque local rapide (/opt/ComfyUI)
 echo "[2/5] Vérification de ComfyUI..."
 if [[ ! -d "$COMFY_DIR" ]]; then
   git clone --depth 1 https://github.com/comfyanonymous/ComfyUI.git "$COMFY_DIR"
 else
-  echo "ComfyUI déjà présent dans ${COMFY_DIR}."
+  echo "ComfyUI déjà présent dans ${COMFY_DIR} — mise à jour pour les nœuds Krea 2 / Qwen3-VL / Wan 2.2..."
+  git -C "$COMFY_DIR" pull --ff-only || true
 fi
 
 # 3. Relier models/ et output/ vers le stockage persistant (Global Volume)

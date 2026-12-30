@@ -31,6 +31,7 @@ config:
         train_text_encoder: false
         gradient_checkpointing: true
         noise_scheduler: flowmatch
+        timestep_type: linear
         optimizer: adamw8bit
         lr: 1e-4
         ema_config:
@@ -38,9 +39,11 @@ config:
           ema_decay: 0.99
         dtype: bf16
       model:
-        name_or_path: "black-forest-labs/FLUX.1-dev"
-        is_flux: true
+        name_or_path: "krea/Krea-2-Turbo"
+        arch: "krea2"
+        assistant_lora_path: "ostris/krea2_turbo_training_adapter/krea2_turbo_training_adapter_v1.safetensors"
         quantize: true
+        quantize_te: true
         low_vram: true
       sample:
         sampler: flowmatch
@@ -54,8 +57,8 @@ config:
         neg: ""
         seed: 42
         walk_seed: true
-        guidance_scale: 4
-        sample_steps: 20
+        guidance_scale: 1
+        sample_steps: 9
 meta:
   name: "[name]"
-  version: "1.0"
+  version: "2.0"

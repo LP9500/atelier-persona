@@ -1,10 +1,9 @@
-"""Unit and integration tests for Atelier Persona workflow engine, library, and FastAPI server."""
+"""Unit and integration tests for Atelier Persona v2 workflow engine, library, and FastAPI server."""
 
 from __future__ import annotations
 
 import base64
 import io
-import json
 import random
 import socket
 import sys
@@ -19,7 +18,6 @@ import uvicorn
 from fastapi.testclient import TestClient
 
 PANEL_DIR = Path(__file__).resolve().parent.parent
-ROOT_DIR = PANEL_DIR.parent
 sys.path.insert(0, str(PANEL_DIR))
 
 import server  # noqa: E402
@@ -40,7 +38,10 @@ from workflow_engine import (  # noqa: E402
 def test_manifest_targets_and_links_valid():
     manifest = load_manifest()
     modules = manifest["modules"]
-    assert len(modules) == 6
+    assert len(modules) == 7
+    expected_ids = {"image", "carousel", "edit", "dataset", "video", "motion", "img2prompt"}
+    assert {m["id"] for m in modules} == expected_ids
+
     for mod in modules:
         wf = load_workflow(mod["workflow"])
         # Every link points to an existing node
@@ -48,45 +49,109 @@ def test_manifest_targets_and_links_valid():
             for in_name, val in node.get("inputs", {}).items():
                 if isinstance(val, list) and len(val) == 2:
                     assert str(val[0]) in wf, f"{mod['id']} {nid}.{in_name} -> {val[0]}"
-        # Every manifest param target exists in workflow
+        # Every manifest param target(s) exist in workflow
         for p in mod["params"]:
-            target = p.get("target")
-            if target:
+            targets = list(p.get("targets") or [])
+            if p.get("target"):
+                targets.append(p["target"])
+            for target in targets:
                 tid, tin = str(target[0]), target[1]
                 assert tid in wf, f"{mod['id']}.{p['name']} target node {tid} missing"
                 assert tin in wf[tid]["inputs"], f"{mod['id']}.{p['name']} input {tin} missing on {tid}"
 
 
-def test_bypass_node_rewires_lora():
-    wf = load_workflow("image_flux_krea.json")
+def test_krea2_lora_bypass_and_prompt_enhance():
+    wf = load_workflow("image_krea2_turbo.json")
     assert "4" in wf
-    assert wf["9"]["inputs"]["model"] == ["4", 0]
+    assert wf["13"]["inputs"]["model"] == ["4", 0]
     bypass_node(wf, "4", "model")
     assert "4" not in wf
-    assert wf["9"]["inputs"]["model"] == ["1", 0]
+    assert wf["13"]["inputs"]["model"] == ["1", 0]
 
-    # Also through apply_params when lora_name is empty
     mod = get_module("image")
-    wf2 = apply_params(load_workflow("image_flux_krea.json"), mod, {"lora_name": "", "seed": -1}, rng=random.Random(1))
+    wf2 = apply_params(
+        load_workflow("image_krea2_turbo.json"),
+        mod,
+        {"lora_name": "", "prompt_enhance": True, "seed": -1, "width": 1024, "height": 1536, "steps": 8},
+        rng=random.Random(1),
+    )
     assert "4" not in wf2
-    assert wf2["9"]["inputs"]["model"] == ["1", 0]
-    assert wf2["9"]["inputs"]["seed"] >= 0
+    assert wf2["13"]["inputs"]["model"] == ["1", 0]
+    assert wf2["9"]["inputs"]["switch"] is True
+    assert wf2["12"]["inputs"]["width"] == 1024
+    assert wf2["12"]["inputs"]["height"] == 1536
+    assert wf2["13"]["inputs"]["steps"] == 8
+    assert wf2["13"]["inputs"]["seed"] >= 0
 
 
-def test_video_remove_start_image():
+def test_qwen2511_edit_optional_image2_and_lora():
+    mod = get_module("edit")
+    # 1-image mode (image2 empty) strips node 9 and removes image2 from both positive/negative encoders
+    wf1 = apply_params(
+        load_workflow("edit_qwen2511.json"),
+        mod,
+        {"image": "char.png", "image2": "", "lora_name": ""},
+    )
+    assert "9" not in wf1
+    assert "image2" not in wf1["12"]["inputs"]
+    assert "image2" not in wf1["13"]["inputs"]
+    assert "5" not in wf1
+    assert wf1["6"]["inputs"]["model"] == ["4", 0]
+
+    # 2-image mode keeps node 9 wired to both TextEncodeQwenImageEditPlus nodes
+    wf2 = apply_params(
+        load_workflow("edit_qwen2511.json"),
+        mod,
+        {"image": "char.png", "image2": "outfit.png", "lora_name": "persona_demo.safetensors"},
+    )
+    assert "9" in wf2
+    assert wf2["9"]["inputs"]["image"] == "outfit.png"
+    assert wf2["12"]["inputs"]["image2"] == ["9", 0]
+    assert wf2["13"]["inputs"]["image2"] == ["9", 0]
+    assert "5" in wf2
+    assert wf2["6"]["inputs"]["model"] == ["5", 0]
+
+
+def test_wan22_14b_split_steps_and_optional_start_image():
     mod = get_module("video")
-    wf = apply_params(load_workflow("video_wan22_ti2v.json"), mod, {"start_image": ""})
-    assert "start_image" not in wf["8"]["inputs"]
-    assert "7" not in wf
+    wf = apply_params(
+        load_workflow("video_wan22_i2v_14b.json"),
+        mod,
+        {"start_image": "", "steps": 6, "cfg": 1.5, "seed": 42},
+    )
+    assert "start_image" not in wf["12"]["inputs"]
+    assert "11" not in wf
+    assert wf["13"]["inputs"]["steps"] == 6
+    assert wf["13"]["inputs"]["start_at_step"] == 0
+    assert wf["13"]["inputs"]["end_at_step"] == 3
+    assert wf["14"]["inputs"]["steps"] == 6
+    assert wf["14"]["inputs"]["start_at_step"] == 3
+    assert wf["14"]["inputs"]["end_at_step"] == 6
+    assert wf["13"]["inputs"]["cfg"] == 1.5
+    assert wf["14"]["inputs"]["cfg"] == 1.5
+    assert wf["13"]["inputs"]["noise_seed"] == 42
+
+    motion_mod = get_module("motion")
+    mwf = apply_params(
+        load_workflow("motion_wan22_fun_control.json"),
+        motion_mod,
+        {"motion_video": "m.mp4", "reference_image": "r.png", "steps": 8, "cfg": 2.0},
+    )
+    assert mwf["16"]["inputs"]["steps"] == 8
+    assert mwf["16"]["inputs"]["end_at_step"] == 4
+    assert mwf["17"]["inputs"]["start_at_step"] == 4
+    assert mwf["17"]["inputs"]["end_at_step"] == 8
+    assert mwf["16"]["inputs"]["cfg"] == 2.0
+    assert mwf["17"]["inputs"]["cfg"] == 2.0
 
     # Direct remove_input helper test
-    raw = load_workflow("video_wan22_ti2v.json")
-    remove_input(raw, "8", "start_image", orphan_nodes=["7"])
-    assert "start_image" not in raw["8"]["inputs"]
-    assert "7" not in raw
+    raw = load_workflow("video_wan22_i2v_14b.json")
+    remove_input(raw, "12", "start_image", orphan_nodes=["11"])
+    assert "start_image" not in raw["12"]["inputs"]
+    assert "11" not in raw
 
 
-def test_batch_carousel_and_dataset():
+def test_batch_carousel_and_dataset_24():
     rng = random.Random(42)
     car_mod = get_module("carousel")
     car_wfs = build_batch(
@@ -101,9 +166,9 @@ def test_batch_carousel_and_dataset():
     )
     assert len(car_wfs) == 3
     for i, wf in enumerate(car_wfs):
-        assert wf["9"]["inputs"]["seed"] == 100 + i
-        assert wf["11"]["inputs"]["filename_prefix"] == f"atelier/carousel/matin_01/slide_{i + 1:02d}"
-        assert "Sunny cafe" in wf["5"]["inputs"]["text"]
+        assert wf["13"]["inputs"]["seed"] == 100 + i
+        assert wf["15"]["inputs"]["filename_prefix"] == f"atelier/carousel/matin_01/slide_{i + 1:02d}"
+        assert "Sunny cafe" in wf["5"]["inputs"]["value"]
 
     ds_mod = get_module("dataset")
     ds_wfs = build_batch(
@@ -111,15 +176,16 @@ def test_batch_carousel_and_dataset():
         {
             "image": "ref.png",
             "character_name": "maya",
-            "count": 20,
+            "count": 24,
             "seed": 500,
         },
         rng=rng,
     )
-    assert len(ds_wfs) == 20
-    assert ds_wfs[0]["13"]["inputs"]["filename_prefix"] == "atelier/dataset/maya/var_01"
-    assert ds_wfs[19]["13"]["inputs"]["filename_prefix"] == "atelier/dataset/maya/var_20"
-    assert ds_wfs[19]["11"]["inputs"]["seed"] == 519
+    assert len(ds_wfs) == 24
+    assert ds_wfs[0]["18"]["inputs"]["filename_prefix"] == "atelier/dataset/maya/var_01"
+    assert ds_wfs[23]["18"]["inputs"]["filename_prefix"] == "atelier/dataset/maya/var_24"
+    assert ds_wfs[23]["16"]["inputs"]["seed"] == 523
+    assert "9" not in ds_wfs[0]
 
 
 def test_library_well_formed():
@@ -128,19 +194,32 @@ def test_library_well_formed():
     required_pose_keys = {"id", "categorie", "titre", "description", "fragment_prompt", "tags"}
     for pose in lib["poses"]:
         assert required_pose_keys.issubset(pose.keys())
-    assert len(lib["dataset_prompts"]) == 20
+    assert len(lib["dataset_prompts"]) == 24
+    categories = {p.get("categorie") for p in lib["dataset_prompts"]}
+    assert categories == {"Visage & Angles", "Corps & Poses", "Expressions & Éclairages"}
     for key in ("scenes", "tenues", "eclairages", "cadrages", "expressions"):
         assert len(lib[key]) >= 15
     assert len(lib["carousel_templates"]) >= 6
     assert len(lib["video_motions"]) >= 12
 
 
-def test_training_yaml_render():
-    out = render_training_yaml("maya_test", "ohwx_maya", "/workspace/ds", "/workspace/out", 1500)
-    assert "maya_test" in out
-    assert "ohwx_maya" in out
-    assert "1500" in out
-    assert "{{" not in out
+def test_training_yaml_render_krea2():
+    turbo = render_training_yaml("maya_test", "ohwx_maya", "/workspace/ds", "/workspace/out", 1500, variant="krea2_turbo")
+    assert "maya_test" in turbo
+    assert "ohwx_maya" in turbo
+    assert "1500" in turbo
+    assert "krea/Krea-2-Turbo" in turbo
+    assert "krea2_turbo_training_adapter_v1.safetensors" in turbo
+    assert "{{" not in turbo
+
+    raw = render_training_yaml("maya_raw", "ohwx_maya", "/workspace/ds", "/workspace/out", 2000, variant="krea2_raw")
+    assert "krea/Krea-2-Raw" in raw
+    assert "assistant_lora_path" not in raw
+    assert "2000" in raw
+    assert "{{" not in raw
+
+    with pytest.raises(ValueError):
+        render_training_yaml("x", "y", "/ds", "/out", 1000, variant="unknown")
 
 
 def _find_free_port() -> int:
@@ -200,8 +279,8 @@ def test_api_routes_against_mock(mock_comfy_url, monkeypatch):
     # Reject path traversal in /api/view
     assert client.get("/api/view?filename=../secret.png").status_code == 400
 
-    # Run image generation & wait until done
-    r = client.post("/api/run/image", json={"prompt": "test portrait", "lora_name": "", "seed": 12})
+    # Run image generation (Krea 2 Turbo) & wait until done
+    r = client.post("/api/run/image", json={"prompt": "test portrait", "prompt_enhance": True, "lora_name": "", "seed": 12})
     assert r.status_code == 200
     pid = r.json()["prompt_ids"][0]
     time.sleep(0.2)
@@ -210,6 +289,27 @@ def test_api_routes_against_mock(mock_comfy_url, monkeypatch):
     assert job["status"] == "done"
     assert len(job["outputs"]) == 1
     out_item = job["outputs"][0]
+
+    # Run img2prompt (PreviewAny text-only output)
+    r_txt = client.post("/api/run/img2prompt", json={"image": "sample.png", "seed": 7})
+    assert r_txt.status_code == 200
+    pid_txt = r_txt.json()["prompt_ids"][0]
+    time.sleep(0.2)
+    job_txt = client.get(f"/api/jobs/{pid_txt}").json()
+    assert job_txt["status"] == "done"
+    assert len(job_txt["texts"]) == 1
+    assert "portrait" in job_txt["texts"][0].lower()
+
+    # Training config endpoint (Krea 2 Turbo & Raw)
+    tr_resp = client.post("/api/training/config", json={"name": "maya", "trigger": "ohwx_maya", "steps": 1500, "variant": "krea2_turbo"})
+    assert tr_resp.status_code == 200
+    assert "krea2_lora_config.yaml" in tr_resp.headers["content-disposition"]
+    assert "krea/Krea-2-Turbo" in tr_resp.text
+
+    tr_raw = client.post("/api/training/config", json={"name": "maya", "trigger": "ohwx_maya", "steps": 2000, "variant": "krea2_raw"})
+    assert tr_raw.status_code == 200
+    assert "krea2_raw_lora_config.yaml" in tr_raw.headers["content-disposition"]
+    assert "krea/Krea-2-Raw" in tr_raw.text
 
     # Gallery includes output
     gal = client.get("/api/gallery").json()["items"]

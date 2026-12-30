@@ -66,6 +66,9 @@ def static_validate(name: str, wf: dict[str, Any], obj_info: dict[str, Any]) -> 
 
         for in_name, val in inputs.items():
             if in_name not in all_specs:
+                parent_key = in_name.split(".", 1)[0]
+                if "." in in_name and parent_key in all_specs:
+                    continue
                 errors.append(f"[{name}] Nœud {node_id} ({ct}) : entrée inconnue '{in_name}'")
                 continue
             spec = all_specs[in_name]
@@ -119,21 +122,62 @@ def main() -> int:
 
         manifest = load_manifest()
         cases: list[tuple[str, dict[str, Any]]] = [
-            ("image_flux_krea.json", load_workflow("image_flux_krea.json")),
-            ("edit_flux_kontext.json", load_workflow("edit_flux_kontext.json")),
-            ("video_wan22_ti2v.json", load_workflow("video_wan22_ti2v.json")),
-            ("motion_wan21_vace.json", load_workflow("motion_wan21_vace.json")),
+            ("image_krea2_turbo.json", load_workflow("image_krea2_turbo.json")),
+            ("edit_qwen2511.json", load_workflow("edit_qwen2511.json")),
+            ("video_wan22_i2v_14b.json", load_workflow("video_wan22_i2v_14b.json")),
+            ("motion_wan22_fun_control.json", load_workflow("motion_wan22_fun_control.json")),
+            ("img2prompt_qwen3vl.json", load_workflow("img2prompt_qwen3vl.json")),
             (
                 "image_sans_lora",
-                apply_params(load_workflow("image_flux_krea.json"), get_module("image", manifest), {"lora_name": ""}),
+                apply_params(load_workflow("image_krea2_turbo.json"), get_module("image", manifest), {"lora_name": ""}),
             ),
             (
-                "edit_sans_lora",
-                apply_params(load_workflow("edit_flux_kontext.json"), get_module("edit", manifest), {"lora_name": ""}),
+                "image_prompt_enhance",
+                apply_params(
+                    load_workflow("image_krea2_turbo.json"),
+                    get_module("image", manifest),
+                    {"lora_name": "", "prompt_enhance": True},
+                ),
+            ),
+            (
+                "edit_sans_lora_ni_image2",
+                apply_params(
+                    load_workflow("edit_qwen2511.json"),
+                    get_module("edit", manifest),
+                    {"lora_name": "", "image2": ""},
+                ),
             ),
             (
                 "video_texte_vers_video",
-                apply_params(load_workflow("video_wan22_ti2v.json"), get_module("video", manifest), {"start_image": ""}),
+                apply_params(
+                    load_workflow("video_wan22_i2v_14b.json"),
+                    get_module("video", manifest),
+                    {"start_image": ""},
+                ),
+            ),
+            (
+                "video_6_steps",
+                apply_params(
+                    load_workflow("video_wan22_i2v_14b.json"),
+                    get_module("video", manifest),
+                    {"start_image": "start.png", "steps": 6},
+                ),
+            ),
+            (
+                "motion_6_steps",
+                apply_params(
+                    load_workflow("motion_wan22_fun_control.json"),
+                    get_module("motion", manifest),
+                    {"motion_video": "motion.mp4", "reference_image": "ref.png", "steps": 6},
+                ),
+            ),
+            (
+                "img2prompt",
+                apply_params(
+                    load_workflow("img2prompt_qwen3vl.json"),
+                    get_module("img2prompt", manifest),
+                    {"image": "input.png"},
+                ),
             ),
         ]
 

@@ -17,6 +17,8 @@ const state = {
   activeJobIds: [],
   pollTimer: null,
   lastOutputs: [],
+  lastTexts: [],
+  compat: { platform: 'nvidia', vram: 16, ram: 32, unified: 24 },
 };
 
 const mainEl = document.getElementById('main-content');
@@ -320,6 +322,7 @@ function startJobPolling(promptIds, moduleLabel) {
     let errorCount = 0;
     let runningCount = 0;
     const collected = [];
+    const collectedTexts = [];
 
     for (const pid of state.activeJobIds) {
       try {
@@ -327,6 +330,7 @@ function startJobPolling(promptIds, moduleLabel) {
         if (res.status === 'done') {
           doneCount += 1;
           collected.push(...(res.outputs || []));
+          collectedTexts.push(...(res.texts || []));
         } else if (res.status === 'error') {
           errorCount += 1;
         } else if (res.status === 'running') {
@@ -353,14 +357,17 @@ function startJobPolling(promptIds, moduleLabel) {
       state.pollTimer = null;
       btnInterrupt.hidden = true;
       state.lastOutputs = collected;
+      state.lastTexts = collectedTexts;
       jobProgressEl.value = 100;
       if (errorCount > 0) {
         showToast(`${errorCount} tâche(s) en erreur.`, 'err');
+      } else if (collectedTexts.length && !collected.length) {
+        showToast(`${collectedTexts.length} prompt(s) généré(s) !`, 'ok');
       } else {
         showToast(`${doneCount} média(s) généré(s) ! Consultez la Galerie.`, 'ok');
       }
       const previewBox = document.getElementById('module-live-results');
-      if (previewBox) renderInlineOutputs(previewBox, collected);
+      if (previewBox) renderInlineOutputs(previewBox, collected, collectedTexts);
     }
   };
 
@@ -368,20 +375,54 @@ function startJobPolling(promptIds, moduleLabel) {
   state.pollTimer = setInterval(tick, 1500);
 }
 
-function renderInlineOutputs(container, outputs) {
-  if (!outputs.length) {
-    container.innerHTML = `<p class="hint">Aucun média retourné pour ce lot.</p>`;
+function renderInlineOutputs(container, outputs, texts = []) {
+  if (!outputs.length && !texts.length) {
+    container.innerHTML = `<p class="hint">Aucun résultat retourné pour ce lot.</p>`;
     return;
   }
-  container.innerHTML = `<div class="result-grid">${outputs
-    .map((o, idx) =>
-      o.media_type === 'video'
-        ? `<video class="result-thumb" src="${esc(mediaUrl(o))}" muted controls data-idx="${idx}"></video>`
-        : `<img class="result-thumb" src="${esc(mediaUrl(o))}" alt="${esc(o.filename)}" data-idx="${idx}">`,
+  const textsHtml = texts
+    .map(
+      (txt, idx) => `<div class="text-result-card">
+        <p class="text-result-body">${esc(txt)}</p>
+        <div class="text-result-actions">
+          <button type="button" class="btn btn-secondary btn-sm" data-copy-text="${idx}">Copier le prompt</button>
+          <button type="button" class="btn btn-primary btn-sm" data-send-image="${idx}">Utiliser dans Images (Krea 2)</button>
+          <button type="button" class="btn btn-ghost btn-sm" data-send-carousel="${idx}">Utiliser dans Carrousel</button>
+        </div>
+      </div>`,
     )
-    .join('')}</div>`;
+    .join('');
+
+  const mediaHtml = outputs.length
+    ? `<div class="result-grid">${outputs
+        .map((o, idx) =>
+          o.media_type === 'video'
+            ? `<video class="result-thumb" src="${esc(mediaUrl(o))}" muted controls data-idx="${idx}"></video>`
+            : `<img class="result-thumb" src="${esc(mediaUrl(o))}" alt="${esc(o.filename)}" data-idx="${idx}">`,
+        )
+        .join('')}</div>`
+    : '';
+
+  container.innerHTML = `${textsHtml}${mediaHtml}`;
   container.querySelectorAll('[data-idx]').forEach((el) => {
     el.addEventListener('click', () => openLightbox(outputs[Number(el.dataset.idx)]));
+  });
+  container.querySelectorAll('[data-copy-text]').forEach((btn) => {
+    btn.addEventListener('click', () => copyText(texts[Number(btn.dataset.copyText)], 'Prompt copié.'));
+  });
+  container.querySelectorAll('[data-send-image]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      state.pendingPrompt = { module: 'image', field: 'prompt', value: texts[Number(btn.dataset.sendImage)] };
+      location.hash = '#/module/image';
+      showToast('Prompt envoyé vers Krea 2 Turbo.', 'ok');
+    });
+  });
+  container.querySelectorAll('[data-send-carousel]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      state.pendingPrompt = { module: 'carousel', field: 'scene', value: texts[Number(btn.dataset.sendCarousel)] };
+      location.hash = '#/module/carousel';
+      showToast('Scène envoyée vers Carrousel.', 'ok');
+    });
   });
 }
 
@@ -400,6 +441,28 @@ btnRefreshStatus.addEventListener('click', async () => {
   renderRoute();
 });
 
+function computeCompatVerdicts() {
+  const c = state.compat;
+  const isMac = c.platform === 'mac';
+  const mem = isMac ? Number(c.unified) : Number(c.vram);
+  const ram = Number(c.ram);
+
+  const verdict = (minOk, minTight, macCloudOnly = false) => {
+    if (isMac && macCloudOnly) return { cls: 'badge-warn', label: 'RunPod recommandé', note: 'Très lent ou non supporté sur Apple Silicon.' };
+    if (mem >= minOk) return { cls: 'badge-ok', label: 'Local fluide', note: isMac ? 'Exécution correcte via mémoire unifiée.' : 'Exécution rapide en VRAM dédiée.' };
+    if (mem >= minTight && (isMac || ram >= 32)) return { cls: 'badge-warn', label: 'Local possible', note: 'Déchargement RAM requis (plus lent).' };
+    return { cls: 'badge-err', label: 'RunPod recommandé', note: `Prévoir ≥ ${minTight} Go VRAM ou un pod Cloud.` };
+  };
+
+  return [
+    { name: 'Images & Carrousel (Krea 2 Turbo)', ...verdict(16, 12, false) },
+    { name: 'img2prompt (Qwen3-VL-4B)', ...verdict(8, 6, false) },
+    { name: 'Édition & Dataset (Qwen-Edit 2511)', ...verdict(24, 16, false) },
+    { name: 'Vidéo & Motion (Wan 2.2 14B)', ...verdict(24, 16, true) },
+    { name: 'Entraînement LoRA (Krea 2)', ...verdict(24, 16, true) },
+  ];
+}
+
 /* Page Accueil */
 function renderHome() {
   topbarTitleEl.textContent = 'Accueil';
@@ -407,6 +470,9 @@ function renderHome() {
   const stats = status.system_stats;
   const device = stats?.devices?.[0];
   const vramGb = device?.vram_total ? Math.round(device.vram_total / 1024 ** 3) : null;
+  if (vramGb && !state.compat._userEdited) {
+    state.compat.vram = vramGb;
+  }
   const downloadCmd = `./scripts/download_models.sh --profile all --comfy-dir ./ComfyUI`;
 
   const moduleCards = (state.manifest?.modules || [])
@@ -437,10 +503,22 @@ function renderHome() {
     })
     .join('');
 
+  const compatItemsHtml = computeCompatVerdicts()
+    .map(
+      (item) => `<div class="compat-item">
+        <div class="compat-item-head">
+          <span>${esc(item.name)}</span>
+          <span class="badge ${item.cls}">${esc(item.label)}</span>
+        </div>
+        <span class="compat-item-note">${esc(item.note)}</span>
+      </div>`,
+    )
+    .join('');
+
   mainEl.innerHTML = `
     <div class="page-head">
-      <h1>Atelier Persona</h1>
-      <p>Votre studio open source pour créer un personnage fictif cohérent, générer ses images, ses carrousels et ses vidéos avec ComfyUI, en local ou sur RunPod.</p>
+      <h1>Atelier Persona <span class="badge badge-ok">v2 Krea 2</span></h1>
+      <p>Votre studio open source nouvelle génération : <strong>Krea 2 Turbo</strong> (8 étapes, 1K–2K), <strong>Qwen-Image-Edit 2511</strong> (multi-référence, 4 étapes), <strong>Wan 2.2 14B MoE</strong> (vidéo &amp; motion en 4 étapes) et <strong>img2prompt</strong> natif.</p>
     </div>
 
     <div class="kpi-row">
@@ -485,12 +563,75 @@ function renderHome() {
 
     <h2 style="font-size:1.15rem;margin:0 0 14px;">Modules disponibles</h2>
     <div class="module-grid">${moduleCards}</div>
+
+    <section class="surface-card" style="margin-top:28px;">
+      <h2 style="margin-top:0;font-size:1.05rem;">Vérificateur de compatibilité PC / GPU</h2>
+      <p style="color:var(--text-secondary);font-size:13.5px;margin-top:0;">Estimez instantanément quels modules tournent confortablement en local et quand basculer sur un pod RunPod.</p>
+      <div class="compat-controls">
+        <div class="field">
+          <label for="compat-platform">Plateforme</label>
+          <select id="compat-platform">
+            <option value="nvidia" ${state.compat.platform === 'nvidia' ? 'selected' : ''}>Windows / Linux (NVIDIA CUDA)</option>
+            <option value="mac" ${state.compat.platform === 'mac' ? 'selected' : ''}>Mac (Apple Silicon)</option>
+          </select>
+        </div>
+        ${
+          state.compat.platform === 'mac'
+            ? `<div class="field">
+                <label for="compat-unified">Mémoire unifiée (Go)</label>
+                <select id="compat-unified">
+                  ${[16, 24, 32, 48, 64, 128]
+                    .map((g) => `<option value="${g}" ${Number(state.compat.unified) === g ? 'selected' : ''}>${g} Go</option>`)
+                    .join('')}
+                </select>
+              </div>`
+            : `<div class="field">
+                <label for="compat-vram">VRAM GPU (Go)</label>
+                <select id="compat-vram">
+                  ${[8, 12, 16, 24, 32, 48, 80]
+                    .map((g) => `<option value="${g}" ${Number(state.compat.vram) === g ? 'selected' : ''}>${g} Go</option>`)
+                    .join('')}
+                </select>
+              </div>
+              <div class="field">
+                <label for="compat-ram">RAM système (Go)</label>
+                <select id="compat-ram">
+                  ${[16, 32, 64, 128]
+                    .map((g) => `<option value="${g}" ${Number(state.compat.ram) === g ? 'selected' : ''}>${g} Go</option>`)
+                    .join('')}
+                </select>
+              </div>`
+        }
+      </div>
+      <div class="compat-grid">${compatItemsHtml}</div>
+    </section>
   `;
 
   const copyBtn = document.getElementById('btn-copy-dl');
   if (copyBtn) {
     copyBtn.addEventListener('click', () => copyText(downloadCmd, 'Commande copiée.'));
   }
+
+  document.getElementById('compat-platform')?.addEventListener('change', (e) => {
+    state.compat.platform = e.target.value;
+    state.compat._userEdited = true;
+    renderHome();
+  });
+  document.getElementById('compat-vram')?.addEventListener('change', (e) => {
+    state.compat.vram = Number(e.target.value);
+    state.compat._userEdited = true;
+    renderHome();
+  });
+  document.getElementById('compat-ram')?.addEventListener('change', (e) => {
+    state.compat.ram = Number(e.target.value);
+    state.compat._userEdited = true;
+    renderHome();
+  });
+  document.getElementById('compat-unified')?.addEventListener('change', (e) => {
+    state.compat.unified = Number(e.target.value);
+    state.compat._userEdited = true;
+    renderHome();
+  });
 }
 
 /* Pages modules (formulaire généré dynamiquement depuis manifest.json) */
@@ -561,6 +702,16 @@ function renderModulePage(moduleId) {
         </div>`;
       }
 
+      if (spec.type === 'bool') {
+        const checked = Boolean(defaultVal);
+        return `<div class="field field-full">
+          <label class="toggle-field" for="${id}">
+            <input type="checkbox" id="${id}" name="${esc(spec.name)}" data-type="bool" ${checked ? 'checked' : ''}>
+            <span>${esc(spec.label)}</span>
+          </label>
+        </div>`;
+      }
+
       if (spec.type === 'int' || spec.type === 'float' || spec.type === 'seed') {
         const step = spec.step ?? (spec.type === 'float' ? 0.1 : 1);
         return `<div class="${cls}">
@@ -620,14 +771,14 @@ function renderModulePage(moduleId) {
       <aside class="surface-card side-panel">
         <h2>Derniers résultats</h2>
         <div id="module-live-results">
-          ${state.lastOutputs.length ? '' : '<p class="hint" style="color:var(--text-muted);font-size:13.5px;">Les médias générés dans cette session apparaîtront ici dès la fin du calcul.</p>'}
+          ${state.lastOutputs.length || state.lastTexts.length ? '' : '<p class="hint" style="color:var(--text-muted);font-size:13.5px;">Les médias ou prompts générés dans cette session apparaîtront ici dès la fin du calcul.</p>'}
         </div>
       </aside>
     </div>
   `;
 
-  if (state.lastOutputs.length) {
-    renderInlineOutputs(document.getElementById('module-live-results'), state.lastOutputs);
+  if (state.lastOutputs.length || state.lastTexts.length) {
+    renderInlineOutputs(document.getElementById('module-live-results'), state.lastOutputs, state.lastTexts);
   }
 
   // Préréglages de carrousel
@@ -687,7 +838,8 @@ function renderModulePage(moduleId) {
     for (const spec of mod.params) {
       const el = form.elements[spec.name];
       if (!el) continue;
-      if (spec.type === 'int' || spec.type === 'seed') payload[spec.name] = Number.parseInt(el.value, 10);
+      if (spec.type === 'bool') payload[spec.name] = Boolean(el.checked);
+      else if (spec.type === 'int' || spec.type === 'seed') payload[spec.name] = Number.parseInt(el.value, 10);
       else if (spec.type === 'float') payload[spec.name] = Number.parseFloat(el.value);
       else payload[spec.name] = el.value;
     }
@@ -715,18 +867,25 @@ function renderTraining() {
   topbarTitleEl.textContent = 'Entraînement LoRA';
   mainEl.innerHTML = `
     <div class="page-head">
-      <h1>Entraînement LoRA (ai-toolkit)</h1>
-      <p>Générez votre fichier de configuration YAML prêt à lancer avec <code>ostris/ai-toolkit</code> pour créer un LoRA compatible FLUX.1-dev et FLUX.1-Krea-dev.</p>
+      <h1>Entraînement LoRA Krea 2 (ai-toolkit)</h1>
+      <p>Générez votre fichier de configuration YAML prêt à lancer avec <code>ostris/ai-toolkit</code> pour entraîner un LoRA personnage compatible <strong>Krea 2 Turbo</strong> (8 étapes).</p>
     </div>
 
     <div class="ethics-banner">
       <span aria-hidden="true">⚠</span>
-      <span><code>black-forest-labs/FLUX.1-dev</code> nécessite un compte Hugging Face, l’acceptation de la licence et la variable <code>HF_TOKEN</code>. 24 Go de VRAM sont recommandés.</span>
+      <span>Les modèles <code>krea/Krea-2-Turbo</code> et <code>krea/Krea-2-Raw</code> nécessitent un compte Hugging Face, l’acceptation de la <strong>Krea 2 Community License</strong> et la variable <code>HF_TOKEN</code>. 16 à 24 Go de VRAM sont recommandés.</span>
     </div>
 
     <div class="form-layout">
       <form class="surface-card" id="training-form">
         <div class="form-grid">
+          <div class="field field-full">
+            <label for="tr-variant">Variante du modèle d’entraînement</label>
+            <select id="tr-variant">
+              <option value="krea2_turbo" selected>Krea 2 Turbo + Training Adapter (recommandé — 1500 steps)</option>
+              <option value="krea2_raw">Krea 2 Raw (modèle de base non distillé — 2000 steps)</option>
+            </select>
+          </div>
           <div class="field">
             <label for="tr-name">Nom du projet LoRA</label>
             <input type="text" id="tr-name" value="persona_v1" required>
@@ -745,7 +904,7 @@ function renderTraining() {
           </div>
           <div class="field">
             <label for="tr-steps">Étapes d’entraînement (steps)</label>
-            <input type="number" id="tr-steps" value="2000" min="250" max="10000" step="250">
+            <input type="number" id="tr-steps" value="1500" min="250" max="10000" step="250">
           </div>
         </div>
         <div class="form-actions">
@@ -757,24 +916,35 @@ function renderTraining() {
       <aside class="surface-card side-panel">
         <h2>Étapes clés</h2>
         <ol style="margin:0;padding-left:18px;color:var(--text-secondary);font-size:13.5px;display:flex;flex-direction:column;gap:8px;">
-          <li>Générez 20 variations avec le module <strong>Dataset</strong>.</li>
+          <li>Générez jusqu’à <strong>24 variations</strong> avec le module <strong>Dataset</strong> (Qwen-Image-Edit 2511).</li>
           <li>Sélectionnez les meilleures dans la <strong>Galerie</strong> et cliquez sur <strong>Exporter en zip dataset</strong>.</li>
           <li>Décompressez le zip sur votre machine GPU / pod RunPod.</li>
-          <li>Téléchargez le fichier YAML ci-contre puis exécutez <code>python run.py flux_lora_config.yaml</code> dans <code>ai-toolkit</code>.</li>
+          <li>Téléchargez le fichier YAML ci-contre puis exécutez <code id="tr-cmd-hint">python run.py krea2_lora_config.yaml</code> dans <code>ai-toolkit</code>.</li>
           <li>Copiez le fichier <code>.safetensors</code> final dans <code>ComfyUI/models/loras/</code>.</li>
         </ol>
       </aside>
     </div>
   `;
 
+  const variantSel = document.getElementById('tr-variant');
+  const stepsInput = document.getElementById('tr-steps');
+  const cmdHint = document.getElementById('tr-cmd-hint');
+  variantSel.addEventListener('change', () => {
+    const isRaw = variantSel.value === 'krea2_raw';
+    stepsInput.value = isRaw ? '2000' : '1500';
+    cmdHint.textContent = isRaw ? 'python run.py krea2_raw_lora_config.yaml' : 'python run.py krea2_lora_config.yaml';
+  });
+
   document.getElementById('training-form').addEventListener('submit', async (e) => {
     e.preventDefault();
+    const variant = variantSel.value;
     const payload = {
       name: document.getElementById('tr-name').value.trim(),
       trigger: document.getElementById('tr-trigger').value.trim(),
       dataset_path: document.getElementById('tr-dataset').value.trim(),
       output_dir: document.getElementById('tr-output').value.trim(),
-      steps: Number.parseInt(document.getElementById('tr-steps').value, 10) || 2000,
+      steps: Number.parseInt(stepsInput.value, 10) || (variant === 'krea2_raw' ? 2000 : 1500),
+      variant,
     };
     try {
       const res = await fetch('/api/training/config', {
@@ -787,10 +957,10 @@ function renderTraining() {
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `${payload.name || 'flux_lora'}_config.yaml`;
+      a.download = `${payload.name || 'krea2_lora'}_${variant === 'krea2_raw' ? 'raw_' : ''}config.yaml`;
       a.click();
       URL.revokeObjectURL(url);
-      showToast('Configuration YAML téléchargée.', 'ok');
+      showToast('Configuration YAML Krea 2 téléchargée.', 'ok');
     } catch (err) {
       showToast(err.message, 'err');
     }

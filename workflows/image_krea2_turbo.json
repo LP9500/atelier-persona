@@ -1,0 +1,173 @@
+{
+  "1": {
+    "class_type": "UNETLoader",
+    "inputs": {
+      "unet_name": "krea2_turbo_fp8_scaled.safetensors",
+      "weight_dtype": "default"
+    },
+    "_meta": {
+      "title": "Chargeur de modèle Krea 2 Turbo (FP8)"
+    }
+  },
+  "2": {
+    "class_type": "CLIPLoader",
+    "inputs": {
+      "clip_name": "qwen3vl_4b_fp8_scaled.safetensors",
+      "type": "krea2",
+      "device": "default"
+    },
+    "_meta": {
+      "title": "Chargeur Qwen3-VL 4B (Krea 2)"
+    }
+  },
+  "3": {
+    "class_type": "VAELoader",
+    "inputs": {
+      "vae_name": "qwen_image_vae.safetensors"
+    },
+    "_meta": {
+      "title": "Chargeur VAE (Qwen Image)"
+    }
+  },
+  "4": {
+    "class_type": "LoraLoaderModelOnly",
+    "inputs": {
+      "model": ["1", 0],
+      "lora_name": "persona.safetensors",
+      "strength_model": 1.0
+    },
+    "_meta": {
+      "title": "LoRA personnage (optionnel)"
+    }
+  },
+  "5": {
+    "class_type": "PrimitiveStringMultiline",
+    "inputs": {
+      "value": "Natural candid portrait of a smiling adult woman in her late twenties wearing a beige knit sweater in a sunlit Parisian cafe, shallow depth of field, natural skin texture, film grain, 35mm photography"
+    },
+    "_meta": {
+      "title": "Prompt utilisateur"
+    }
+  },
+  "6": {
+    "class_type": "PrimitiveStringMultiline",
+    "inputs": {
+      "value": "You are an expert prompt engineer for Krea 2 photorealistic image generation. Expand the user's prompt into one cohesive, vivid English photographic paragraph. Strictly preserve any trigger words (like ohwx_persona), the subject identity, pose, outfit, action, setting, and requested medium. Add grounded details about natural lighting, lens depth of field, skin texture, fabric folds, and candid framing without inventing extra people, watermarks, or text. Output ONLY the expanded prompt paragraph with no preamble or quotes.\n\nUser prompt:\n"
+    },
+    "_meta": {
+      "title": "Prompt système d'enrichissement"
+    }
+  },
+  "7": {
+    "class_type": "StringConcatenate",
+    "inputs": {
+      "string_a": ["6", 0],
+      "string_b": ["5", 0],
+      "delimiter": ""
+    },
+    "_meta": {
+      "title": "Assembler prompt + système"
+    }
+  },
+  "8": {
+    "class_type": "TextGenerate",
+    "inputs": {
+      "clip": ["2", 0],
+      "prompt": ["7", 0],
+      "max_length": 384,
+      "sampling_mode": "on",
+      "sampling_mode.temperature": 0.7,
+      "sampling_mode.top_k": 64,
+      "sampling_mode.top_p": 0.95,
+      "sampling_mode.min_p": 0.05,
+      "sampling_mode.repetition_penalty": 1.05,
+      "sampling_mode.seed": 0,
+      "sampling_mode.presence_penalty": 0,
+      "thinking": false,
+      "use_default_template": true,
+      "mtp": "auto"
+    },
+    "_meta": {
+      "title": "Enrichissement prompt LLM (Qwen3-VL)"
+    }
+  },
+  "9": {
+    "class_type": "ComfySwitchNode",
+    "inputs": {
+      "switch": false,
+      "on_false": ["5", 0],
+      "on_true": ["8", 0]
+    },
+    "_meta": {
+      "title": "Activer l'enrichissement LLM"
+    }
+  },
+  "10": {
+    "class_type": "CLIPTextEncode",
+    "inputs": {
+      "clip": ["2", 0],
+      "text": ["9", 0]
+    },
+    "_meta": {
+      "title": "Encodage texte positif"
+    }
+  },
+  "11": {
+    "class_type": "ConditioningZeroOut",
+    "inputs": {
+      "conditioning": ["10", 0]
+    },
+    "_meta": {
+      "title": "Conditionnement négatif nul"
+    }
+  },
+  "12": {
+    "class_type": "EmptyLatentImage",
+    "inputs": {
+      "width": 1024,
+      "height": 1280,
+      "batch_size": 1
+    },
+    "_meta": {
+      "title": "Image latente vide"
+    }
+  },
+  "13": {
+    "class_type": "KSampler",
+    "inputs": {
+      "model": ["4", 0],
+      "seed": 0,
+      "steps": 8,
+      "cfg": 1.0,
+      "sampler_name": "euler",
+      "scheduler": "simple",
+      "positive": ["10", 0],
+      "negative": ["11", 0],
+      "latent_image": ["12", 0],
+      "denoise": 1.0
+    },
+    "_meta": {
+      "title": "Échantillonneur KSampler (Krea 2 Turbo)"
+    }
+  },
+  "14": {
+    "class_type": "VAEDecode",
+    "inputs": {
+      "samples": ["13", 0],
+      "vae": ["3", 0]
+    },
+    "_meta": {
+      "title": "Décodage VAE"
+    }
+  },
+  "15": {
+    "class_type": "SaveImage",
+    "inputs": {
+      "images": ["14", 0],
+      "filename_prefix": "atelier/image"
+    },
+    "_meta": {
+      "title": "Enregistrer l'image"
+    }
+  }
+}

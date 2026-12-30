@@ -23,24 +23,34 @@ _INTERRUPTED = False
 MODEL_CHOICES = {
     "UNETLoader": {
         "unet_name": [
-            "flux1-krea-dev_fp8_scaled.safetensors",
-            "flux1-dev-kontext_fp8_scaled.safetensors",
-            "wan2.2_ti2v_5B_fp16.safetensors",
-            "wan2.1_vace_1.3B_fp16.safetensors",
+            "krea2_turbo_fp8_scaled.safetensors",
+            "qwen_image_edit_2511_fp8mixed.safetensors",
+            "wan2.2_i2v_high_noise_14B_fp8_scaled.safetensors",
+            "wan2.2_i2v_low_noise_14B_fp8_scaled.safetensors",
+            "wan2.2_fun_control_high_noise_14B_fp8_scaled.safetensors",
+            "wan2.2_fun_control_low_noise_14B_fp8_scaled.safetensors",
         ]
     },
-    "DualCLIPLoader": {
-        "clip_name1": ["clip_l.safetensors"],
-        "clip_name2": ["t5xxl_fp8_e4m3fn_scaled.safetensors"],
-    },
     "CLIPLoader": {
-        "clip_name": ["umt5_xxl_fp8_e4m3fn_scaled.safetensors"],
+        "clip_name": [
+            "qwen3vl_4b_fp8_scaled.safetensors",
+            "qwen_2.5_vl_7b_fp8_scaled.safetensors",
+            "umt5_xxl_fp8_e4m3fn_scaled.safetensors",
+        ],
     },
     "VAELoader": {
-        "vae_name": ["ae.safetensors", "wan2.2_vae.safetensors", "wan_2.1_vae.safetensors"],
+        "vae_name": [
+            "qwen_image_vae.safetensors",
+            "wan_2.1_vae.safetensors",
+        ],
     },
     "LoraLoaderModelOnly": {
-        "lora_name": ["persona_demo.safetensors"],
+        "lora_name": [
+            "Qwen-Image-Edit-2511-Lightning-4steps-V1.0-bf16.safetensors",
+            "wan2.2_i2v_lightx2v_4steps_lora_v1_high_noise.safetensors",
+            "wan2.2_i2v_lightx2v_4steps_lora_v1_low_noise.safetensors",
+            "persona_demo.safetensors",
+        ],
     },
 }
 
@@ -79,14 +89,19 @@ def _make_png(width: int = 320, height: int = 400, seed: int = 0) -> bytes:
     )
 
 
-def _extract_prefix(prompt: dict[str, Any]) -> tuple[str, bool]:
+def _extract_prefix(prompt: dict[str, Any]) -> tuple[str, bool, bool]:
+    has_text_only = False
     for node in prompt.values():
         ct = node.get("class_type", "")
         if ct == "SaveVideo":
-            return node.get("inputs", {}).get("filename_prefix", "atelier/video"), True
+            return node.get("inputs", {}).get("filename_prefix", "atelier/video"), True, False
         if ct == "SaveImage":
-            return node.get("inputs", {}).get("filename_prefix", "atelier/image"), False
-    return "atelier/image", False
+            return node.get("inputs", {}).get("filename_prefix", "atelier/image"), False, False
+        if ct == "PreviewAny":
+            has_text_only = True
+    if has_text_only:
+        return "atelier/img2prompt", False, True
+    return "atelier/image", False, False
 
 
 def _refresh_jobs() -> None:
@@ -101,7 +116,7 @@ async def system_stats() -> dict[str, Any]:
     return {
         "system": {
             "os": "mock-linux",
-            "comfyui_version": "0.3.mock",
+            "comfyui_version": "0.25.0+mock",
             "pytorch_version": "2.6.0+mock",
         },
         "devices": [
@@ -144,7 +159,7 @@ async def post_prompt(request: Request) -> dict[str, Any]:
         return {"error": {"message": "Prompt invalide"}, "node_errors": {}}
 
     pid = f"mock-{uuid.uuid4().hex[:10]}"
-    prefix, is_video = _extract_prefix(prompt)
+    prefix, is_video, is_text = _extract_prefix(prompt)
     parts = prefix.split("/")
     subfolder = "/".join(parts[:-1])
     stem = parts[-1]
@@ -158,6 +173,7 @@ async def post_prompt(request: Request) -> dict[str, Any]:
         "subfolder": subfolder,
         "filename": filename,
         "is_video": is_video,
+        "is_text": is_text,
         "seed": seed_val,
         "prompt": prompt,
     }
@@ -172,6 +188,18 @@ async def get_queue() -> dict[str, Any]:
 
 
 def _history_entry(pid: str, job: dict[str, Any]) -> dict[str, Any]:
+    if job.get("is_text"):
+        return {
+            "prompt": [0, pid, job["prompt"], {}, []],
+            "outputs": {
+                "out": {
+                    "text": [
+                        "Natural candid portrait of an adult woman in her late twenties wearing a cream knit sweater in a sunlit Parisian cafe, soft morning window light, shallow depth of field, authentic skin texture, 35mm photography"
+                    ]
+                }
+            },
+            "status": {"status_str": "success", "completed": True, "messages": []},
+        }
     key = "images" if not job["is_video"] else "videos"
     return {
         "prompt": [0, pid, job["prompt"], {}, []],

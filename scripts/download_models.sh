@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Télécharge les modèles open source requis par Atelier Persona depuis Hugging Face.
+# Télécharge les modèles open source requis par Atelier Persona v2 depuis Hugging Face.
 # Utilisation : ./scripts/download_models.sh --profile image|edit|video|motion|lora-train|all [--comfy-dir ./ComfyUI]
 
 PROFILE="all"
@@ -19,7 +19,7 @@ while [[ $# -gt 0 ]]; do
       ;;
     -h|--help)
       echo "Usage : $0 --profile image|edit|video|motion|lora-train|all [--comfy-dir ./ComfyUI]"
-      echo "Variables optionnelles : HF_TOKEN (requis pour les modèles en accès restreint comme FLUX.1-dev)"
+      echo "Variables optionnelles : HF_TOKEN (requis pour l'entraînement LoRA sur krea/Krea-2-Turbo ou krea/Krea-2-Raw)"
       exit 0
       ;;
     *)
@@ -44,12 +44,12 @@ echo "Profil sélectionné : ${PROFILE}"
 echo "Dossier ComfyUI    : ${COMFY_DIR}"
 echo "Tailles approximatives :"
 case "$PROFILE" in
-  image)      echo "  - ~17 Go (Flux Krea dev fp8 + CLIP/T5 fp8 + VAE)" ;;
-  edit)       echo "  - ~17 Go (Flux Kontext dev fp8 + CLIP/T5 fp8 + VAE)" ;;
-  video)      echo "  - ~18 Go (Wan 2.2 TI2V 5B fp16 + UMT5 fp8 + Wan 2.2 VAE)" ;;
-  motion)     echo "  - ~9 Go (Wan 2.1 VACE 1.3B fp16 + UMT5 fp8 + Wan 2.1 VAE)" ;;
-  lora-train) echo "  - Aucun téléchargement ComfyUI requis ici (FLUX.1-dev est téléchargé par ai-toolkit avec HF_TOKEN)." ;;
-  all)        echo "  - ~46 Go au total pour tous les workflows ComfyUI (partage des encodeurs texte et VAE)." ;;
+  image)      echo "  - ~18 Go (Krea 2 Turbo FP8 + Qwen3-VL 4B FP8 + Qwen Image VAE — couvre Images, Carrousel et img2prompt)" ;;
+  edit)       echo "  - ~28 Go (Qwen-Image-Edit 2511 FP8 + Qwen2.5-VL 7B FP8 + Qwen Image VAE + LoRA Lightning 4 étapes)" ;;
+  video)      echo "  - ~37 Go (Wan 2.2 14B I2V High/Low FP8 + LoRAs LightX2V 4 étapes + UMT5 FP8 + Wan VAE)" ;;
+  motion)     echo "  - ~37 Go (Wan 2.2 14B Fun Control High/Low FP8 + LoRAs LightX2V 4 étapes + UMT5 FP8 + Wan VAE)" ;;
+  lora-train) echo "  - Aucun téléchargement ComfyUI requis ici (Krea-2-Turbo / Raw est téléchargé par ai-toolkit avec HF_TOKEN)." ;;
+  all)        echo "  - ~112 Go au total pour tous les workflows ComfyUI v2 (modèles partagés : Qwen VAE, UMT5, LightX2V LoRAs)." ;;
 esac
 echo ""
 
@@ -90,41 +90,41 @@ download_file() {
   fi
 }
 
-download_flux_common() {
-  download_file "comfyanonymous/flux_text_encoders" "clip_l.safetensors" "text_encoders"
-  download_file "comfyanonymous/flux_text_encoders" "t5xxl_fp8_e4m3fn_scaled.safetensors" "text_encoders"
-  download_file "Comfy-Org/Lumina_Image_2.0_Repackaged" "split_files/vae/ae.safetensors" "vae"
-}
-
-download_wan_common() {
+download_wan22_common() {
+  download_file "Comfy-Org/Wan_2.2_ComfyUI_Repackaged" "split_files/loras/wan2.2_i2v_lightx2v_4steps_lora_v1_high_noise.safetensors" "loras"
+  download_file "Comfy-Org/Wan_2.2_ComfyUI_Repackaged" "split_files/loras/wan2.2_i2v_lightx2v_4steps_lora_v1_low_noise.safetensors" "loras"
+  download_file "Comfy-Org/Wan_2.2_ComfyUI_Repackaged" "split_files/vae/wan_2.1_vae.safetensors" "vae"
   download_file "Comfy-Org/Wan_2.1_ComfyUI_repackaged" "split_files/text_encoders/umt5_xxl_fp8_e4m3fn_scaled.safetensors" "text_encoders"
 }
 
 if [[ "$PROFILE" == "image" || "$PROFILE" == "all" ]]; then
-  download_file "Comfy-Org/FLUX.1-Krea-dev_ComfyUI" "split_files/diffusion_models/flux1-krea-dev_fp8_scaled.safetensors" "diffusion_models"
-  download_flux_common
+  download_file "Comfy-Org/Krea-2" "diffusion_models/krea2_turbo_fp8_scaled.safetensors" "diffusion_models"
+  download_file "Comfy-Org/Krea-2" "text_encoders/qwen3vl_4b_fp8_scaled.safetensors" "text_encoders"
+  download_file "Comfy-Org/Krea-2" "vae/qwen_image_vae.safetensors" "vae"
 fi
 
 if [[ "$PROFILE" == "edit" || "$PROFILE" == "all" ]]; then
-  download_file "Comfy-Org/flux1-kontext-dev_ComfyUI" "split_files/diffusion_models/flux1-dev-kontext_fp8_scaled.safetensors" "diffusion_models"
-  download_flux_common
+  download_file "Comfy-Org/Qwen-Image-Edit_ComfyUI" "split_files/diffusion_models/qwen_image_edit_2511_fp8mixed.safetensors" "diffusion_models"
+  download_file "Comfy-Org/HunyuanVideo_1.5_repackaged" "split_files/text_encoders/qwen_2.5_vl_7b_fp8_scaled.safetensors" "text_encoders"
+  download_file "Comfy-Org/Krea-2" "vae/qwen_image_vae.safetensors" "vae"
+  download_file "lightx2v/Qwen-Image-Edit-2511-Lightning" "Qwen-Image-Edit-2511-Lightning-4steps-V1.0-bf16.safetensors" "loras"
 fi
 
 if [[ "$PROFILE" == "video" || "$PROFILE" == "all" ]]; then
-  download_file "Comfy-Org/Wan_2.2_ComfyUI_Repackaged" "split_files/diffusion_models/wan2.2_ti2v_5B_fp16.safetensors" "diffusion_models"
-  download_file "Comfy-Org/Wan_2.2_ComfyUI_Repackaged" "split_files/vae/wan2.2_vae.safetensors" "vae"
-  download_wan_common
+  download_file "Comfy-Org/Wan_2.2_ComfyUI_Repackaged" "split_files/diffusion_models/wan2.2_i2v_high_noise_14B_fp8_scaled.safetensors" "diffusion_models"
+  download_file "Comfy-Org/Wan_2.2_ComfyUI_Repackaged" "split_files/diffusion_models/wan2.2_i2v_low_noise_14B_fp8_scaled.safetensors" "diffusion_models"
+  download_wan22_common
 fi
 
 if [[ "$PROFILE" == "motion" || "$PROFILE" == "all" ]]; then
-  download_file "Comfy-Org/Wan_2.1_ComfyUI_repackaged" "split_files/diffusion_models/wan2.1_vace_1.3B_fp16.safetensors" "diffusion_models"
-  download_file "Comfy-Org/Wan_2.1_ComfyUI_repackaged" "split_files/vae/wan_2.1_vae.safetensors" "vae"
-  download_wan_common
+  download_file "Comfy-Org/Wan_2.2_ComfyUI_Repackaged" "split_files/diffusion_models/wan2.2_fun_control_high_noise_14B_fp8_scaled.safetensors" "diffusion_models"
+  download_file "Comfy-Org/Wan_2.2_ComfyUI_Repackaged" "split_files/diffusion_models/wan2.2_fun_control_low_noise_14B_fp8_scaled.safetensors" "diffusion_models"
+  download_wan22_common
 fi
 
 if [[ "$PROFILE" == "lora-train" ]]; then
-  echo "Pour entraîner un LoRA, exportez HF_TOKEN (après acceptation de la licence sur black-forest-labs/FLUX.1-dev)"
-  echo "et suivez training/README.md."
+  echo "Pour entraîner un LoRA Krea 2, exportez HF_TOKEN (après acceptation de la Krea 2 Community License sur"
+  echo "https://huggingface.co/krea/Krea-2-Turbo ou https://huggingface.co/krea/Krea-2-Raw) et suivez training/README.md."
 fi
 
 echo "Terminé."

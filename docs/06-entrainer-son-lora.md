@@ -1,48 +1,31 @@
-# 06. Entraîner son LoRA
+# 06. Entraîner son LoRA Krea 2
 
-Un **LoRA** est un petit fichier (`.safetensors`, quelques dizaines à centaines de Mo) qui apprend les traits de votre personnage fictif au modèle Flux.
+Ce guide explique comment transformer votre archive dataset `.zip` en un **LoRA personnage Krea 2** (`.safetensors`) compatible avec les modules **Images** et **Carrousel** d'Atelier Persona v2.
+
+## Choisir sa variante
+
+- **Krea 2 Turbo + Training Adapter *(recommandé)*** : entraîne directement sur `krea/Krea-2-Turbo` avec l'adaptateur officiel `ostris/krea2_turbo_training_adapter/krea2_turbo_training_adapter_v1.safetensors`. Résultat natif Turbo en `1200–1800` steps.
+- **Krea 2 Raw *(base non distillée)*** : entraîne sur `krea/Krea-2-Raw` (`2000` steps par défaut). Les LoRA Raw fonctionnent également directement sur Krea 2 Turbo.
 
 ## Prérequis
 
-- Le `.zip` exporté depuis la **Galerie** (décompressé dans `/workspace/datasets/maya_v1`).
-- Un GPU NVIDIA avec **24 Go de VRAM recommandés** (`low_vram` permet parfois 16 Go, mais plus lentement).
-- Un jeton Hugging Face (`HF_TOKEN`) ayant accès à `black-forest-labs/FLUX.1-dev`.
+- Un GPU NVIDIA avec **16 à 24 Go de VRAM** (24 Go recommandés, ex. RTX 4090 / A100 sur RunPod).
+- Un compte Hugging Face ayant accepté la **Krea 2 Community License** sur `krea/Krea-2-Turbo` (ou `krea/Krea-2-Raw`).
+- Un jeton d'accès exporté dans `HF_TOKEN`.
 
-## Installation d'`ai-toolkit`
+## Procédure pas à pas
 
-```bash
-git clone https://github.com/ostris/ai-toolkit.git
-cd ai-toolkit
-git submodule update --init --recursive
-python3 -m venv .venv
-source .venv/bin/activate
-pip install --upgrade pip
-pip install torch torchvision --index-url https://download.pytorch.org/whl/cu124
-pip install -r requirements.txt
-```
-
-## Générer votre fichier de configuration
-
-1. Ouvrez l'onglet **Entraînement LoRA** du panneau Atelier Persona.
-2. Renseignez :
-   - **Nom du projet** : `maya_v1`
-   - **Mot déclencheur** : `ohwx_maya` (le même que lors de l'export du dataset)
-   - **Chemin du dataset** : `/workspace/datasets/maya_v1`
-   - **Dossier de sortie** : `/workspace/lora_output`
-   - **Étapes** : `2000` (bon point de départ pour 15–20 images)
-3. Cliquez sur **Télécharger le YAML**.
-
-## Lancer l'entraînement
-
-```bash
-cd ai-toolkit
-source .venv/bin/activate
-export HF_TOKEN="hf_votre_jeton"
-python run.py /chemin/vers/maya_v1_config.yaml
-```
-
-Des images d'aperçu sont générées toutes les 250 étapes : vérifiez que le visage ressemble de mieux en mieux à votre personnage sans devenir figé ou brûlé (*overfitting*).
-
-## Charger le LoRA dans ComfyUI
-
-Copiez le fichier `.safetensors` obtenu dans `ComfyUI/models/loras/` puis cliquez sur **Actualiser** dans le panneau Atelier Persona. Il apparaîtra dans le menu déroulant **LoRA personnage**.
+1. Décompressez votre `atelier_dataset.zip` dans un dossier accessible (ex. `/workspace/datasets/maya`).
+2. Dans le panneau web Atelier Persona, ouvrez **Entraînement LoRA**.
+3. Choisissez la variante (**Krea 2 Turbo + Training Adapter** recommandé), renseignez le nom du projet, le **mot déclencheur** identique à celui de vos légendes `.txt`, les chemins et le nombre de steps :
+   - 15 images nettes → `1200` steps
+   - 20 images → `1500` steps
+   - 24 images → `1800` steps
+4. Cliquez sur **Télécharger le YAML** (`krea2_lora_config.yaml`).
+5. Installez `ostris/ai-toolkit` (voir [`training/README.md`](../training/README.md)) puis lancez :
+   ```bash
+   export HF_TOKEN="hf_VOTRE_TOKEN"
+   python run.py /chemin/vers/krea2_lora_config.yaml
+   ```
+6. Vérifiez les images d'aperçu générées tous les `250` steps dans le dossier `sample/`.
+7. Copiez le meilleur fichier `.safetensors` dans `ComfyUI/models/loras/` puis cliquez sur **Actualiser** dans le panneau web.

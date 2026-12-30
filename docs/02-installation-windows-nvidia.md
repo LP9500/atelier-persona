@@ -1,61 +1,33 @@
 # 02. Installation locale (Windows / NVIDIA)
 
-Ce guide explique comment installer **ComfyUI** et le panneau **Atelier Persona** sur un PC équipé d'une carte graphique NVIDIA.
+Ce guide explique comment exécuter Atelier Persona v2 sur un PC Windows équipé d'une carte graphique **NVIDIA RTX**.
 
-## VRAM recommandée par module
+## Matériel recommandé
 
-| Module | Modèle principal | VRAM conseillée |
-|---|---|---|
-| Images / Carrousel | FLUX.1-Krea-dev (fp8) | 12 Go minimum, 16 Go confortable |
-| Édition / Dataset | FLUX.1-Kontext-dev (fp8) | 12 Go minimum, 16 Go confortable |
-| Vidéo | Wan 2.2 TI2V 5B (fp16) | 16 Go minimum, 24 Go confortable |
-| Motion Control (exp.) | Wan 2.1 VACE 1.3B (fp16) | 12 Go minimum |
-| Entraînement LoRA | FLUX.1-dev (`ai-toolkit`) | 24 Go recommandés (`low_vram` pour 16 Go) |
+- **Images, Carrousel & `img2prompt` (Krea 2 Turbo FP8 + Qwen3-VL-4B)** : 12 Go VRAM minimum (avec ≥ 32 Go RAM), **16 Go VRAM recommandés** pour une génération fluide en 1K–2K.
+- **Édition & Dataset (Qwen-Image-Edit 2511 FP8)** : 16 Go VRAM minimum, **24 Go VRAM recommandés**.
+- **Vidéo & Motion Control (Wan 2.2 14B MoE FP8)** : 16 Go VRAM minimum avec offload RAM, **24 Go VRAM recommandés**.
+- **Entraînement LoRA Krea 2** : 16 à 24 Go VRAM (ou utilisez RunPod pour plus de vitesse).
+- **Espace disque libre** : ~18 Go pour le profil `image` seul, ~46 Go avec `edit`, ~112 Go pour l'ensemble des workflows v2.
 
-> Si vous êtes sur Mac, sans GPU NVIDIA ou avec moins de 12 Go de VRAM, utilisez plutôt le guide **03. Installation sur RunPod**.
+Utilisez le **Vérificateur de compatibilité PC / GPU** intégré sur la page d'accueil du panneau pour savoir immédiatement quels modules conviennent à votre configuration.
 
-## Étape 1 : Installer ComfyUI Portable
+## Étapes d'installation
 
-1. Téléchargez la dernière version de **ComfyUI Windows Portable (NVIDIA)** depuis la page des *Releases* GitHub officielle de `comfyanonymous/ComfyUI`.
-2. Extrayez l'archive dans un dossier court sans accents ni espaces (ex. `C:\ComfyUI_windows_portable`).
-3. Vérifiez que le démarrage fonctionne en double-cliquant sur `run_nvidia_gpu.bat`. ComfyUI s'ouvre sur `http://127.0.0.1:8188`.
+1. **Téléchargez ComfyUI Portable (NVIDIA)** depuis la page des *Releases* officielles de ComfyUI et décompressez-le dans un dossier court, par exemple `C:\ComfyUI_windows_portable`.
+2. **Mettez ComfyUI à jour** (`update\update_comfyui.bat`) pour disposer des nœuds natifs **Krea 2**, **Qwen3-VL (`TextGenerate` / `TextGenerateV2`)**, **Qwen-Image-Edit 2511** et **Wan 2.2 14B**.
+3. **Téléchargez les modèles** : ouvrez Git Bash dans le dossier `atelier-persona` et lancez :
+   ```bash
+   ./scripts/download_models.sh --profile image --comfy-dir /c/ComfyUI_windows_portable/ComfyUI
+   ```
+   Remplacez `image` par `edit`, `video`, `motion` ou `all` selon vos besoins.
+4. **Démarrez ComfyUI** en double-cliquant sur `run_nvidia_gpu.bat` (accessible sur `http://127.0.0.1:8188`).
+5. **Installez et lancez le panneau Atelier Persona** (PowerShell dans `atelier-persona\panel`) :
+   ```powershell
+   python -m venv .venv
+   .\.venv\Scripts\pip install -r requirements.txt
+   .\.venv\Scripts\uvicorn server:app --host 127.0.0.1 --port 8080
+   ```
+6. Ouvrez `http://127.0.0.1:8080` dans votre navigateur.
 
-## Étape 2 : Télécharger les modèles
-
-Placez les fichiers téléchargés (ou utilisez Git Bash avec `./scripts/download_models.sh --profile image --comfy-dir C:/ComfyUI_windows_portable/ComfyUI`) dans :
-
-- `ComfyUI\models\diffusion_models\` :
-  - `flux1-krea-dev_fp8_scaled.safetensors`
-  - `flux1-dev-kontext_fp8_scaled.safetensors`
-  - `wan2.2_ti2v_5B_fp16.safetensors`
-  - `wan2.1_vace_1.3B_fp16.safetensors`
-- `ComfyUI\models\text_encoders\` :
-  - `clip_l.safetensors`
-  - `t5xxl_fp8_e4m3fn_scaled.safetensors`
-  - `umt5_xxl_fp8_e4m3fn_scaled.safetensors`
-- `ComfyUI\models\vae\` :
-  - `ae.safetensors`
-  - `wan2.2_vae.safetensors`
-  - `wan_2.1_vae.safetensors`
-- `ComfyUI\models\loras\` : vos futurs fichiers LoRA `.safetensors`.
-
-## Étape 3 : Lancer le panneau Atelier Persona
-
-Ouvrez PowerShell dans le dossier `atelier-persona\panel` (Python 3.11 ou 3.12 requis) :
-
-```powershell
-python -m venv .venv
-.\.venv\Scripts\pip install -r requirements.txt
-.\.venv\Scripts\uvicorn server:app --host 127.0.0.1 --port 8080
-```
-
-Ouvrez ensuite `http://127.0.0.1:8080` dans votre navigateur.
-
-## Astuce Linux
-
-Sur Linux avec GPU NVIDIA, lancez simplement :
-
-```bash
-./scripts/install_local_linux.sh
-./scripts/download_models.sh --profile image --comfy-dir ./ComfyUI
-```
+> **Astuce Mac (Apple Silicon)** : pour les workflows vidéo 14B et l'entraînement LoRA, passez par [03. Installation sur RunPod](./03-installation-runpod.md).

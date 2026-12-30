@@ -2,120 +2,168 @@
   "dataset_prompts": [
     {
       "id": "ds-01",
+      "categorie": "Visage & Angles",
       "label": "Face neutre (studio)",
       "caption": "front-facing studio portrait, neutral calm expression, plain light grey backdrop",
       "instruction": "Show the same person facing straight ahead in a head-and-shoulders portrait with a calm neutral expression, against a plain seamless light grey studio backdrop, soft even lighting; keep face, identity, and hairstyle identical."
     },
     {
       "id": "ds-02",
-      "label": "Face sourire léger (studio)",
-      "caption": "front-facing studio portrait, gentle relaxed smile, plain light grey backdrop",
-      "instruction": "Show the same person facing the camera with a gentle closed-mouth smile, plain light grey studio background, soft diffused lighting; keep face, identity, and hairstyle identical."
-    },
-    {
-      "id": "ds-03",
-      "label": "Face grand sourire (studio)",
-      "caption": "front-facing studio portrait, bright natural smile, plain light grey backdrop",
-      "instruction": "Show the same person facing forward with a warm open natural smile, soft even lighting, plain neutral light grey backdrop; keep face, identity, and hairstyle identical."
-    },
-    {
-      "id": "ds-04",
+      "categorie": "Visage & Angles",
       "label": "Trois-quarts gauche neutre",
       "caption": "three-quarter view facing left, neutral expression, plain light grey backdrop",
       "instruction": "Show the same person in a three-quarter view turned to the left with a calm neutral expression, plain light grey studio background; keep face, identity, and hairstyle identical."
     },
     {
-      "id": "ds-05",
+      "id": "ds-03",
+      "categorie": "Visage & Angles",
       "label": "Trois-quarts droit souriant",
       "caption": "three-quarter view facing right, warm smile, plain light grey backdrop",
       "instruction": "Show the same person in a three-quarter view turned to the right with a soft natural smile looking toward the camera, plain light grey backdrop; keep face, identity, and hairstyle identical."
     },
     {
-      "id": "ds-06",
+      "id": "ds-04",
+      "categorie": "Visage & Angles",
       "label": "Profil gauche pur",
       "caption": "left side profile portrait, relaxed expression, plain light grey backdrop",
       "instruction": "Show the same person in a clean left side profile head-and-shoulders view against a plain light grey studio backdrop, soft balanced lighting; keep face, identity, and hairstyle identical."
     },
     {
-      "id": "ds-07",
+      "id": "ds-05",
+      "categorie": "Visage & Angles",
       "label": "Profil droit pur",
       "caption": "right side profile portrait, relaxed expression, plain light grey backdrop",
       "instruction": "Show the same person in a clean right side profile head-and-shoulders view against a plain light grey studio backdrop, soft balanced lighting; keep face, identity, and hairstyle identical."
     },
     {
-      "id": "ds-08",
+      "id": "ds-06",
+      "categorie": "Visage & Angles",
       "label": "Gros plan visage",
       "caption": "close-up face portrait, focused calm eyes, natural skin texture",
       "instruction": "Show a tight close-up portrait of the same person's face with sharp focus on the eyes and natural skin texture, plain soft neutral background; keep face, identity, and hairstyle identical."
     },
     {
+      "id": "ds-07",
+      "categorie": "Visage & Angles",
+      "label": "Angle légèrement en plongée",
+      "caption": "high-angle head-and-shoulders portrait looking up softly, natural light",
+      "instruction": "Show the same person from a gentle slightly elevated camera angle looking softly upward into the lens with a light smile, plain light grey studio background; keep face, identity, and hairstyle identical."
+    },
+    {
+      "id": "ds-08",
+      "categorie": "Visage & Angles",
+      "label": "Angle légèrement en contre-plongée",
+      "caption": "low-angle medium portrait, calm confident gaze, plain studio backdrop",
+      "instruction": "Show the same person from a gentle slightly lower camera angle with a calm confident gaze against a plain light grey studio backdrop; keep face, identity, and hairstyle identical."
+    },
+    {
       "id": "ds-09",
+      "categorie": "Corps & Poses",
       "label": "Plan taille (debout)",
       "caption": "waist-up medium shot, relaxed posture, neutral indoor wall",
       "instruction": "Show the same person in a waist-up medium portrait standing comfortably against a plain off-white indoor wall, wearing a simple cotton crew-neck top; keep face, identity, and hairstyle identical."
     },
     {
       "id": "ds-10",
+      "categorie": "Corps & Poses",
       "label": "Plan large / plein pied",
       "caption": "full-body standing shot, casual neutral outfit, plain light grey studio",
       "instruction": "Show the same person from head to toe standing relaxed in a plain cream t-shirt, straight blue jeans, and white sneakers against a plain light grey studio floor and backdrop; keep face, identity, and hairstyle identical."
     },
     {
       "id": "ds-11",
-      "label": "Rire spontané",
-      "caption": "candid laughing portrait, soft daylight, plain studio background",
-      "instruction": "Show the same person laughing warmly with head tilted slightly back, eyes slightly crinkled, soft natural studio lighting against a plain light grey background; keep face, identity, and hairstyle identical."
+      "categorie": "Corps & Poses",
+      "label": "Plein pied trois-quarts",
+      "caption": "full-body three-quarter standing pose, relaxed posture, minimalist studio",
+      "instruction": "Show the same person full-body turned at a slight three-quarter angle with weight shifted naturally on one leg, wearing fitted casual charcoal trousers and a plain white tee in a minimalist light grey studio; keep face, identity, and hairstyle identical."
     },
     {
       "id": "ds-12",
-      "label": "Expression surprise légère",
-      "caption": "portrait with lightly surprised curious expression, plain grey backdrop",
-      "instruction": "Show the same person with a subtle curious surprised expression, slightly raised eyebrows and relaxed posture, plain light grey studio background; keep face, identity, and hairstyle identical."
+      "categorie": "Corps & Poses",
+      "label": "Plan américain (mi-cuisses)",
+      "caption": "three-quarter length medium-wide portrait, hands relaxed, neutral backdrop",
+      "instruction": "Show the same person framed from mid-thigh up standing casually with relaxed hands in jacket pockets, wearing a light beige trench over a neutral knit top, plain light grey studio backdrop; keep face, identity, and hairstyle identical."
     },
     {
       "id": "ds-13",
-      "label": "Expression concentrée / pensive",
-      "caption": "thoughtful calm expression looking slightly off-camera, soft side light",
-      "instruction": "Show the same person with a calm thoughtful expression looking slightly off-camera to the side, soft directional daylight, plain neutral studio backdrop; keep face, identity, and hairstyle identical."
+      "categorie": "Corps & Poses",
+      "label": "Assis sur un tabouret",
+      "caption": "seated full-body portrait on wooden stool, casual relaxed posture",
+      "instruction": "Show the same person seated comfortably on a simple wooden studio stool leaning slightly forward with hands resting on knees, soft even studio lighting, neutral grey backdrop; keep face, identity, and hairstyle identical."
     },
     {
       "id": "ds-14",
-      "label": "Angle légèrement en plongée",
-      "caption": "high-angle head-and-shoulders portrait looking up softly, natural light",
-      "instruction": "Show the same person from a gentle slightly elevated camera angle looking softly upward into the lens with a light smile, plain light grey studio background; keep face, identity, and hairstyle identical."
+      "categorie": "Corps & Poses",
+      "label": "Marche naturelle (plein pied)",
+      "caption": "candid full-body walking stride outdoors, neutral urban street",
+      "instruction": "Show the same person captured mid-stride walking calmly along a quiet pale stone sidewalk in soft overcast daylight, wearing casual everyday clothes; keep face, identity, and hairstyle identical."
     },
     {
       "id": "ds-15",
-      "label": "Angle légèrement en contre-plongée",
-      "caption": "low-angle medium portrait, calm confident gaze, plain studio backdrop",
-      "instruction": "Show the same person from a gentle slightly lower camera angle with a calm confident gaze against a plain light grey studio backdrop; keep face, identity, and hairstyle identical."
-    },
-    {
-      "id": "ds-16",
-      "label": "Lumière fenêtre latérale",
-      "caption": "natural side window lighting portrait, soft shadows, indoor neutral wall",
-      "instruction": "Show the same person standing beside a window with soft natural daylight illuminating one side of the face and gentle shadows on the other, plain plaster wall behind; keep face, identity, and hairstyle identical."
-    },
-    {
-      "id": "ds-17",
-      "label": "Extérieur lumière couverte",
-      "caption": "outdoor overcast daylight portrait, soft neutral street background",
-      "instruction": "Show the same person outdoors in soft overcast daylight with a softly blurred neutral urban stone background, wearing a simple beige jacket; keep face, identity, and hairstyle identical."
-    },
-    {
-      "id": "ds-18",
-      "label": "Extérieur heure dorée",
-      "caption": "warm golden hour outdoor portrait, gentle backlight, smiling",
-      "instruction": "Show the same person outdoors during warm golden hour with gentle sunlight along the hair and shoulders and a softly blurred park behind; keep face, identity, and hairstyle identical."
-    },
-    {
-      "id": "ds-19",
+      "categorie": "Corps & Poses",
       "label": "Par-dessus l'épaule",
       "caption": "over-the-shoulder portrait looking back toward camera, soft studio light",
       "instruction": "Show the same person angled away and looking back over their shoulder toward the camera with a calm natural expression, plain light grey studio backdrop; keep face, identity, and hairstyle identical."
     },
     {
+      "id": "ds-16",
+      "categorie": "Corps & Poses",
+      "label": "Appuyé contre un mur",
+      "caption": "medium-wide shot leaning casually against minimalist plaster wall",
+      "instruction": "Show the same person leaning casually with one shoulder against a plain warm plaster wall, arms loosely folded, soft daylight from the side; keep face, identity, and hairstyle identical."
+    },
+    {
+      "id": "ds-17",
+      "categorie": "Expressions & Éclairages",
+      "label": "Face sourire léger (studio)",
+      "caption": "front-facing studio portrait, gentle relaxed smile, plain light grey backdrop",
+      "instruction": "Show the same person facing the camera with a gentle closed-mouth smile, plain light grey studio background, soft diffused lighting; keep face, identity, and hairstyle identical."
+    },
+    {
+      "id": "ds-18",
+      "categorie": "Expressions & Éclairages",
+      "label": "Face grand sourire (studio)",
+      "caption": "front-facing studio portrait, bright natural smile, plain light grey backdrop",
+      "instruction": "Show the same person facing forward with a warm open natural smile, soft even lighting, plain neutral light grey backdrop; keep face, identity, and hairstyle identical."
+    },
+    {
+      "id": "ds-19",
+      "categorie": "Expressions & Éclairages",
+      "label": "Rire spontané",
+      "caption": "candid laughing portrait, soft daylight, plain studio background",
+      "instruction": "Show the same person laughing warmly with head tilted slightly back, eyes slightly crinkled, soft natural studio lighting against a plain light grey background; keep face, identity, and hairstyle identical."
+    },
+    {
       "id": "ds-20",
+      "categorie": "Expressions & Éclairages",
+      "label": "Expression surprise légère",
+      "caption": "portrait with lightly surprised curious expression, plain grey backdrop",
+      "instruction": "Show the same person with a subtle curious surprised expression, slightly raised eyebrows and relaxed posture, plain light grey studio background; keep face, identity, and hairstyle identical."
+    },
+    {
+      "id": "ds-21",
+      "categorie": "Expressions & Éclairages",
+      "label": "Expression concentrée / pensive",
+      "caption": "thoughtful calm expression looking slightly off-camera, soft side light",
+      "instruction": "Show the same person with a calm thoughtful expression looking slightly off-camera to the side, soft directional daylight, plain neutral studio backdrop; keep face, identity, and hairstyle identical."
+    },
+    {
+      "id": "ds-22",
+      "categorie": "Expressions & Éclairages",
+      "label": "Lumière fenêtre latérale",
+      "caption": "natural side window lighting portrait, soft shadows, indoor neutral wall",
+      "instruction": "Show the same person standing beside a window with soft natural daylight illuminating one side of the face and gentle shadows on the other, plain plaster wall behind; keep face, identity, and hairstyle identical."
+    },
+    {
+      "id": "ds-23",
+      "categorie": "Expressions & Éclairages",
+      "label": "Extérieur heure dorée",
+      "caption": "warm golden hour outdoor portrait, gentle backlight, smiling",
+      "instruction": "Show the same person outdoors during warm golden hour with gentle sunlight along the hair and shoulders and a softly blurred park behind; keep face, identity, and hairstyle identical."
+    },
+    {
+      "id": "ds-24",
+      "categorie": "Expressions & Éclairages",
       "label": "Lumière intérieure chaude",
       "caption": "warm evening indoor lamp lighting portrait, calm relaxed look",
       "instruction": "Show the same person indoors lit by a soft warm table lamp in the evening, relaxed expression, clean neutral beige wall softly blurred behind; keep face, identity, and hairstyle identical."

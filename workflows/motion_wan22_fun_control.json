@@ -1,0 +1,233 @@
+{
+  "1": {
+    "class_type": "UNETLoader",
+    "inputs": {
+      "unet_name": "wan2.2_fun_control_high_noise_14B_fp8_scaled.safetensors",
+      "weight_dtype": "default"
+    },
+    "_meta": {
+      "title": "Chargeur Wan 2.2 Fun Control High Noise"
+    }
+  },
+  "2": {
+    "class_type": "UNETLoader",
+    "inputs": {
+      "unet_name": "wan2.2_fun_control_low_noise_14B_fp8_scaled.safetensors",
+      "weight_dtype": "default"
+    },
+    "_meta": {
+      "title": "Chargeur Wan 2.2 Fun Control Low Noise"
+    }
+  },
+  "3": {
+    "class_type": "LoraLoaderModelOnly",
+    "inputs": {
+      "model": ["1", 0],
+      "lora_name": "wan2.2_i2v_lightx2v_4steps_lora_v1_high_noise.safetensors",
+      "strength_model": 1.0
+    },
+    "_meta": {
+      "title": "LoRA LightX2V 4 étapes (High Noise)"
+    }
+  },
+  "4": {
+    "class_type": "LoraLoaderModelOnly",
+    "inputs": {
+      "model": ["2", 0],
+      "lora_name": "wan2.2_i2v_lightx2v_4steps_lora_v1_low_noise.safetensors",
+      "strength_model": 1.0
+    },
+    "_meta": {
+      "title": "LoRA LightX2V 4 étapes (Low Noise)"
+    }
+  },
+  "5": {
+    "class_type": "ModelSamplingSD3",
+    "inputs": {
+      "model": ["3", 0],
+      "shift": 8.0
+    },
+    "_meta": {
+      "title": "Échantillonnage SD3 High (shift 8)"
+    }
+  },
+  "6": {
+    "class_type": "ModelSamplingSD3",
+    "inputs": {
+      "model": ["4", 0],
+      "shift": 8.0
+    },
+    "_meta": {
+      "title": "Échantillonnage SD3 Low (shift 8)"
+    }
+  },
+  "7": {
+    "class_type": "CLIPLoader",
+    "inputs": {
+      "clip_name": "umt5_xxl_fp8_e4m3fn_scaled.safetensors",
+      "type": "wan",
+      "device": "default"
+    },
+    "_meta": {
+      "title": "Chargeur encodeur texte UMT5"
+    }
+  },
+  "8": {
+    "class_type": "VAELoader",
+    "inputs": {
+      "vae_name": "wan_2.1_vae.safetensors"
+    },
+    "_meta": {
+      "title": "Chargeur VAE Wan"
+    }
+  },
+  "9": {
+    "class_type": "CLIPTextEncode",
+    "inputs": {
+      "clip": ["7", 0],
+      "text": "The adult person from the reference image follows the exact movement smoothly in soft daylight, natural fabric motion, photorealistic video"
+    },
+    "_meta": {
+      "title": "Prompt positif"
+    }
+  },
+  "10": {
+    "class_type": "CLIPTextEncode",
+    "inputs": {
+      "clip": ["7", 0],
+      "text": "blurry, low quality, distorted, watermark, text, deformed hands, extra limbs, flickering"
+    },
+    "_meta": {
+      "title": "Prompt négatif"
+    }
+  },
+  "11": {
+    "class_type": "LoadVideo",
+    "inputs": {
+      "file": "motion.mp4"
+    },
+    "_meta": {
+      "title": "Vidéo de mouvement de référence"
+    }
+  },
+  "12": {
+    "class_type": "GetVideoComponents",
+    "inputs": {
+      "video": ["11", 0]
+    },
+    "_meta": {
+      "title": "Extraire les images"
+    }
+  },
+  "13": {
+    "class_type": "Canny",
+    "inputs": {
+      "image": ["12", 0],
+      "low_threshold": 0.1,
+      "high_threshold": 0.6
+    },
+    "_meta": {
+      "title": "Contours Canny"
+    }
+  },
+  "14": {
+    "class_type": "LoadImage",
+    "inputs": {
+      "image": "reference.png"
+    },
+    "_meta": {
+      "title": "Image de référence du personnage"
+    }
+  },
+  "15": {
+    "class_type": "Wan22FunControlToVideo",
+    "inputs": {
+      "positive": ["9", 0],
+      "negative": ["10", 0],
+      "vae": ["8", 0],
+      "width": 576,
+      "height": 832,
+      "length": 81,
+      "batch_size": 1,
+      "ref_image": ["14", 0],
+      "control_video": ["13", 0]
+    },
+    "_meta": {
+      "title": "Contrôle de mouvement Wan 2.2 14B"
+    }
+  },
+  "16": {
+    "class_type": "KSamplerAdvanced",
+    "inputs": {
+      "model": ["5", 0],
+      "add_noise": "enable",
+      "noise_seed": 0,
+      "steps": 4,
+      "cfg": 1.0,
+      "sampler_name": "euler",
+      "scheduler": "simple",
+      "positive": ["15", 0],
+      "negative": ["15", 1],
+      "latent_image": ["15", 2],
+      "start_at_step": 0,
+      "end_at_step": 2,
+      "return_with_leftover_noise": "enable"
+    },
+    "_meta": {
+      "title": "Passe 1 High Noise (0 → 2)"
+    }
+  },
+  "17": {
+    "class_type": "KSamplerAdvanced",
+    "inputs": {
+      "model": ["6", 0],
+      "add_noise": "disable",
+      "noise_seed": 0,
+      "steps": 4,
+      "cfg": 1.0,
+      "sampler_name": "euler",
+      "scheduler": "simple",
+      "positive": ["15", 0],
+      "negative": ["15", 1],
+      "latent_image": ["16", 0],
+      "start_at_step": 2,
+      "end_at_step": 4,
+      "return_with_leftover_noise": "disable"
+    },
+    "_meta": {
+      "title": "Passe 2 Low Noise (2 → 4)"
+    }
+  },
+  "18": {
+    "class_type": "VAEDecode",
+    "inputs": {
+      "samples": ["17", 0],
+      "vae": ["8", 0]
+    },
+    "_meta": {
+      "title": "Décodage VAE vidéo"
+    }
+  },
+  "19": {
+    "class_type": "CreateVideo",
+    "inputs": {
+      "images": ["18", 0],
+      "fps": 16
+    },
+    "_meta": {
+      "title": "Assembler la vidéo"
+    }
+  },
+  "20": {
+    "class_type": "SaveVideo",
+    "inputs": {
+      "video": ["19", 0],
+      "filename_prefix": "atelier/motion",
+      "format": "auto",
+      "codec": "auto"
+    },
+    "_meta": {
+      "title": "Enregistrer la vidéo Motion"
+    }
+  }
+}

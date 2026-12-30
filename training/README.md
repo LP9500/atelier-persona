@@ -1,71 +1,48 @@
-# Entraînement LoRA avec `ai-toolkit`
+# Entraînement LoRA Krea 2 avec `ostris/ai-toolkit`
 
-Ce dossier contient un modèle de configuration prêt à l'emploi pour entraîner un **LoRA de personnage** compatible avec **FLUX.1-dev** et, en règle générale, utilisable directement avec **FLUX.1-Krea-dev** dans ComfyUI.
+Ce dossier fournit deux modèles de configuration prêts à l'emploi pour entraîner un **LoRA personnage Krea 2** compatible avec le générateur d'images et le générateur de carrousels **Krea 2 Turbo** d'Atelier Persona :
 
-> **Important** : n'entraînez un LoRA qu'à partir d'images d'un **personnage fictif adulte** généré par IA (ou d'une personne ayant donné son accord écrit explicite).
+- **`krea2_turbo_lora_ai_toolkit.yaml`** *(recommandé)* : entraîne directement sur `krea/Krea-2-Turbo` avec l'adaptateur officiel `ostris/krea2_turbo_training_adapter/krea2_turbo_training_adapter_v1.safetensors` (`1500` steps par défaut, résultat natif Turbo).
+- **`krea2_raw_lora_ai_toolkit.yaml`** : entraîne sur la base non distillée `krea/Krea-2-Raw` (`2000` steps par défaut). Les LoRA entraînés sur Raw s'appliquent également directement sur Krea 2 Turbo.
 
-## Prérequis matériel et accès
+## Prérequis
 
-- **Carte graphique NVIDIA** : **24 Go de VRAM recommandés** (ex. RTX 3090 / 4090, ou GPU cloud RunPod A5000 / 4090 / L40S).
-- Les options `quantize: true` et `low_vram: true` sont activées par défaut pour réduire l'empreinte mémoire (pratique sur 16 Go, au prix d'un entraînement plus lent).
-- **Compte Hugging Face obligatoire** : `black-forest-labs/FLUX.1-dev` est en accès restreint (*gated*). Vous devez :
-  1. Créer un compte Hugging Face.
-  2. Accepter la licence sur la page du modèle `black-forest-labs/FLUX.1-dev`.
-  3. Créer un jeton d'accès en lecture (`HF_TOKEN`) et l'exporter dans votre shell :
-     ```bash
-     export HF_TOKEN="hf_votre_jeton"
-     ```
+- Un GPU NVIDIA avec **16 à 24 Go de VRAM** (24 Go recommandés pour un entraînement rapide et confortable).
+- Un compte **Hugging Face** ayant accepté la **Krea 2 Community License** sur :
+  - `https://huggingface.co/krea/Krea-2-Turbo` (pour la variante Turbo)
+  - `https://huggingface.co/krea/Krea-2-Raw` (pour la variante Raw)
+- Votre jeton exporté dans la variable d'environnement `HF_TOKEN`.
 
-## Installation d'`ai-toolkit`
+## Installation rapide d'`ai-toolkit`
 
 ```bash
 git clone https://github.com/ostris/ai-toolkit.git
 cd ai-toolkit
-git submodule update --init --recursive
-python3 -m venv .venv
-source .venv/bin/activate
-pip install --upgrade pip
-pip install torch torchvision --index-url https://download.pytorch.org/whl/cu124
+python3 -m venv venv
+source venv/bin/activate
 pip install -r requirements.txt
 ```
 
-## Préparer votre dataset
+## Lancer l'entraînement
 
-1. Utilisez le module **Générateur de dataset** du panneau Atelier Persona pour créer 15 à 25 variations cohérentes de votre personnage fictif.
-2. Ouvrez la **Galerie**, sélectionnez les meilleures images (visage net, lumière variée, pas de mains ou d'yeux déformés).
-3. Cliquez sur **Exporter en zip dataset** en renseignant votre mot déclencheur (*trigger word*), par exemple `persona_maya`.
-4. Décompressez le `.zip` dans un dossier accessible (ex. `/workspace/datasets/persona_maya`). Chaque image possède son fichier `.txt` associé (`001.png` + `001.txt`).
-
-## Générer et lancer la configuration
-
-Vous pouvez remplir les champs directement dans l'onglet **Entraînement LoRA** du panneau Atelier Persona pour télécharger le fichier `.yaml` prêt à l'emploi, ou remplacer manuellement les variables `{{...}}` dans [`flux_lora_ai_toolkit.yaml`](./flux_lora_ai_toolkit.yaml) :
-
-- `{{name}}` : nom du run (ex. `persona_maya_v1`)
-- `{{output_dir}}` : dossier de sauvegarde (ex. `/workspace/lora_output`)
-- `{{trigger}}` : mot déclencheur unique (ex. `ohwx_maya`)
-- `{{dataset_path}}` : chemin absolu vers votre dossier d'images + `.txt`
-- `{{steps}}` : nombre d'étapes (`2000` par défaut, entre `1000` et `3000`)
-
-Lancez ensuite l'entraînement :
+1. Générez votre archive dataset `.zip` (jusqu'à **24 variations** cohérentes) depuis le module **Dataset** et la **Galerie** du panneau Atelier Persona.
+2. Décompressez-la dans `/workspace/datasets/persona_v1`.
+3. Téléchargez le fichier YAML généré depuis l'onglet **Entraînement LoRA** du panneau (`krea2_lora_config.yaml` ou `krea2_raw_lora_config.yaml`).
+4. Exportez votre jeton Hugging Face et lancez :
 
 ```bash
-cd ai-toolkit
-source .venv/bin/activate
-export HF_TOKEN="hf_votre_jeton"
-python run.py /chemin/vers/votre_config.yaml
+export HF_TOKEN="hf_VOTRE_TOKEN"
+python run.py /chemin/vers/krea2_lora_config.yaml
 ```
 
-## Installer le LoRA dans ComfyUI
+## Réglages recommandés selon la taille du dataset
 
-Une fois l'entraînement terminé, récupérez le fichier `.safetensors` généré dans `{{output_dir}}/{{name}}/{{name}}.safetensors` et copiez-le dans :
+| Images dans le dataset | Étapes recommandées (`steps`) |
+|---|---|
+| 15 images nettes | `1200` |
+| 20 images (standard) | `1500` |
+| 24 images (dataset complet Atelier Persona) | `1800` |
 
-```bash
-cp /workspace/lora_output/persona_maya_v1/persona_maya_v1.safetensors \
-   /chemin/vers/ComfyUI/models/loras/
-```
+## Utiliser le LoRA entraîné
 
-Rafraîchissez le panneau Atelier Persona : votre LoRA apparaît automatiquement dans la liste déroulante **LoRA personnage** des modules Images, Carrousel et Édition.
-
-## Compatibilité FLUX.1-dev → FLUX.1-Krea-dev
-
-Un LoRA entraîné sur `black-forest-labs/FLUX.1-dev` fonctionne **en général** sans modification avec `flux1-krea-dev_fp8_scaled.safetensors`. Ajustez simplement la **force du LoRA** entre `0.7` et `1.0` selon la fidélité souhaitée.
+Copiez le fichier `.safetensors` final (ou le meilleur checkpoint intermédiaire généré dans `sample/`) dans `ComfyUI/models/loras/`, puis cliquez sur **Actualiser** dans le panneau web Atelier Persona.
