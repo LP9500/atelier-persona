@@ -38,7 +38,12 @@ else
   PERSIST_DIR="$COMFY_DIR"
 fi
 
-echo "=== Atelier Persona — démarrage RunPod ==="
+MODELS_TARGET="$COMFY_DIR"
+if [[ "$PERSIST_DIR" != "$COMFY_DIR" ]]; then
+  MODELS_TARGET="$PERSIST_DIR"
+fi
+
+echo "=== Atelier Persona v2 — démarrage RunPod ==="
 echo "Programmes : ${REPO_ROOT} | ComfyUI : ${COMFY_DIR}"
 echo "Persistant : ${PERSIST_DIR} | Logs : ${LOG_DIR}"
 echo "Profils    : ${PROFILES[*]}"
@@ -54,9 +59,22 @@ pkill -f "uvicorn server:app" 2>/dev/null || true
   PANEL_HOST="0.0.0.0" \
   PANEL_PORT="8080" \
   PANEL_PASSWORD="${PANEL_PASSWORD}" \
+  AI_TOOLKIT_DIR="/opt/ai-toolkit" \
+  ATELIER_DATASETS_DIR="${PERSIST_DIR}/datasets" \
+  COMFY_LORAS_DIR="${MODELS_TARGET}/models/loras" \
+  ATELIER_LOG_DIR="${LOG_DIR}" \
   nohup python3 -m uvicorn server:app --host 0.0.0.0 --port 8080 >"${LOG_DIR}/panel.log" 2>&1 &
   echo "Panneau démarré sur le port 8080 (PID $!, log : ${LOG_DIR}/panel.log)"
 )
+
+# 1b. Installer ai-toolkit en arrière-plan si le profil lora-train est demandé
+for profile in "${PROFILES[@]}"; do
+  if [[ "$profile" == "lora-train" || "$profile" == "all" || "${INSTALL_AI_TOOLKIT:-false}" == "true" ]]; then
+    echo "Installation d'ostris/ai-toolkit lancée en arrière-plan (log : ${LOG_DIR}/ai-toolkit-install.log)..."
+    AI_TOOLKIT_DIR="/opt/ai-toolkit" nohup bash "${REPO_ROOT}/scripts/install_ai_toolkit.sh" >"${LOG_DIR}/ai-toolkit-install.log" 2>&1 &
+    break
+  fi
+done
 
 # 2. Cloner (ou mettre à jour) ComfyUI sur le disque local rapide (/opt/ComfyUI)
 echo "[2/5] Vérification de ComfyUI..."
@@ -68,7 +86,6 @@ else
 fi
 
 # 3. Relier models/ et output/ vers le stockage persistant (Global Volume)
-MODELS_TARGET="$COMFY_DIR"
 if [[ "$PERSIST_DIR" != "$COMFY_DIR" ]]; then
   echo "[3/5] Liaison du stockage persistant (${PERSIST_DIR})..."
   mkdir -p \
@@ -110,8 +127,6 @@ if [[ "$PERSIST_DIR" != "$COMFY_DIR" ]]; then
   else
     echo "  [Déjà lié] output -> ${out_src}"
   fi
-
-  MODELS_TARGET="$PERSIST_DIR"
 else
   echo "[3/5] Pas de volume persistant externe détecté — stockage dans ${COMFY_DIR}."
 fi

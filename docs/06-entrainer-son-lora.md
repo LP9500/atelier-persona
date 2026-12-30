@@ -13,7 +13,17 @@ Ce guide explique comment transformer votre archive dataset `.zip` en un **LoRA 
 - Un compte Hugging Face ayant accepté la **Krea 2 Community License** sur `krea/Krea-2-Turbo` (ou `krea/Krea-2-Raw`).
 - Un jeton d'accès exporté dans `HF_TOKEN`.
 
-## Procédure pas à pas
+## Procédure 1-clic (dans le panneau web sur RunPod)
+
+Si votre pod RunPod a été démarré avec le profil `lora-train` (`ATELIER_PROFILES="image edit lora-train"`) et votre `HF_TOKEN` :
+
+1. Générez vos **24 variations** dans le module **Dataset**.
+2. Ouvrez la **Galerie**, filtrez sur **Dataset**, cochez les meilleures images (15 à 24), saisissez votre **mot déclencheur** (ex. `ohwx_maya`) et cliquez sur **Enregistrer sur le pod (LoRA)**.
+3. Vous êtes redirigé vers **Entraînement LoRA** : les champs sont pré-remplis automatiquement. Vérifiez les badges verts (`ai-toolkit prêt`, `HF_TOKEN détecté`) et le nombre de steps (`1200` pour 15 images, `1500` pour 20, `1800` pour 24).
+4. Cliquez sur **Lancer l'entraînement LoRA** : ComfyUI libère automatiquement la VRAM, les logs s'affichent en direct, et à la fin le fichier `.safetensors` est copié automatiquement dans `models/loras/`.
+5. Cliquez sur **Actualiser** dans le panneau puis sélectionnez votre LoRA dans **Images (Krea 2)** ou **Carrousel**.
+
+## Procédure manuelle (en ligne de commande)
 
 1. Décompressez votre `atelier_dataset.zip` dans un dossier accessible (ex. `/workspace/datasets/maya`).
 2. Dans le panneau web Atelier Persona, ouvrez **Entraînement LoRA**.
@@ -22,7 +32,7 @@ Ce guide explique comment transformer votre archive dataset `.zip` en un **LoRA 
    - 20 images → `1500` steps
    - 24 images → `1800` steps
 4. Cliquez sur **Télécharger le YAML** (`krea2_lora_config.yaml`).
-5. Installez `ostris/ai-toolkit` (voir [`training/README.md`](../training/README.md)) puis lancez :
+5. Installez `ostris/ai-toolkit` (avec `./scripts/install_ai_toolkit.sh` ou voir [`training/README.md`](../training/README.md)) puis lancez :
    ```bash
    export HF_TOKEN="hf_VOTRE_TOKEN"
    python run.py /chemin/vers/krea2_lora_config.yaml

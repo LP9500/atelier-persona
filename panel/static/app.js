@@ -18,6 +18,8 @@ const state = {
   pollTimer: null,
   lastOutputs: [],
   lastTexts: [],
+  lastSavedDataset: null,
+  trainingPollTimer: null,
   compat: { platform: 'nvidia', vram: 16, ram: 32, unified: 24 },
 };
 
@@ -863,17 +865,31 @@ function renderModulePage(moduleId) {
 }
 
 /* Page Entraînement LoRA */
-function renderTraining() {
+async function renderTraining() {
   topbarTitleEl.textContent = 'Entraînement LoRA';
+  if (state.trainingPollTimer) {
+    clearInterval(state.trainingPollTimer);
+    state.trainingPollTimer = null;
+  }
+
+  const saved = state.lastSavedDataset;
+  const initName = saved?.name || 'persona_v1';
+  const initTrigger = saved?.trigger || 'ohwx_persona';
+  const initDataset = saved?.path || '/workspace/datasets/persona_v1';
+
   mainEl.innerHTML = `
     <div class="page-head">
-      <h1>Entraînement LoRA Krea 2 (ai-toolkit)</h1>
-      <p>Générez votre fichier de configuration YAML prêt à lancer avec <code>ostris/ai-toolkit</code> pour entraîner un LoRA personnage compatible <strong>Krea 2 Turbo</strong> (8 étapes).</p>
+      <h1>Entraînement LoRA Krea 2 (1-clic)</h1>
+      <p>Entraînez votre personnage fictif directement sur le pod avec <code>ostris/ai-toolkit</code> ou téléchargez la configuration YAML pour l’exécuter ailleurs.</p>
+    </div>
+
+    <div class="status-row" id="tr-status-badges">
+      <span class="badge badge-neutral">Vérification d’ai-toolkit…</span>
     </div>
 
     <div class="ethics-banner">
       <span aria-hidden="true">⚠</span>
-      <span>Les modèles <code>krea/Krea-2-Turbo</code> et <code>krea/Krea-2-Raw</code> nécessitent un compte Hugging Face, l’acceptation de la <strong>Krea 2 Community License</strong> et la variable <code>HF_TOKEN</code>. 16 à 24 Go de VRAM sont recommandés.</span>
+      <span>Les modèles <code>krea/Krea-2-Turbo</code> et <code>krea/Krea-2-Raw</code> nécessitent un compte Hugging Face, l’acceptation de la <strong>Krea 2 Community License</strong> et la variable <code>HF_TOKEN</code> sur le pod. 16 à 24 Go de VRAM sont recommandés.</span>
     </div>
 
     <div class="form-layout">
@@ -888,15 +904,15 @@ function renderTraining() {
           </div>
           <div class="field">
             <label for="tr-name">Nom du projet LoRA</label>
-            <input type="text" id="tr-name" value="persona_v1" required>
+            <input type="text" id="tr-name" value="${esc(initName)}" required>
           </div>
           <div class="field">
             <label for="tr-trigger">Mot déclencheur (trigger word)</label>
-            <input type="text" id="tr-trigger" value="ohwx_persona" required>
+            <input type="text" id="tr-trigger" value="${esc(initTrigger)}" required>
           </div>
           <div class="field field-full">
             <label for="tr-dataset">Chemin du dossier dataset</label>
-            <input type="text" id="tr-dataset" value="/workspace/datasets/persona_v1" required>
+            <input type="text" id="tr-dataset" value="${esc(initDataset)}" required>
           </div>
           <div class="field field-full">
             <label for="tr-output">Dossier de sortie</label>
@@ -908,19 +924,23 @@ function renderTraining() {
           </div>
         </div>
         <div class="form-actions">
-          <button type="submit" class="btn btn-primary">Télécharger le YAML</button>
-          <a class="btn btn-ghost" href="#/docs?slug=06-entrainer-son-lora">Lire le guide complet</a>
+          <button type="button" class="btn btn-primary" id="btn-tr-start">Lancer l’entraînement LoRA</button>
+          <button type="button" class="btn btn-ghost" id="btn-tr-stop" hidden>Arrêter</button>
+          <button type="submit" class="btn btn-secondary">Télécharger le YAML</button>
+          <a class="btn btn-ghost" href="#/docs?slug=06-entrainer-son-lora">Guide complet</a>
         </div>
       </form>
 
       <aside class="surface-card side-panel">
-        <h2>Étapes clés</h2>
-        <ol style="margin:0;padding-left:18px;color:var(--text-secondary);font-size:13.5px;display:flex;flex-direction:column;gap:8px;">
-          <li>Générez jusqu’à <strong>24 variations</strong> avec le module <strong>Dataset</strong> (Qwen-Image-Edit 2511).</li>
-          <li>Sélectionnez les meilleures dans la <strong>Galerie</strong> et cliquez sur <strong>Exporter en zip dataset</strong>.</li>
-          <li>Décompressez le zip sur votre machine GPU / pod RunPod.</li>
-          <li>Téléchargez le fichier YAML ci-contre puis exécutez <code id="tr-cmd-hint">python run.py krea2_lora_config.yaml</code> dans <code>ai-toolkit</code>.</li>
-          <li>Copiez le fichier <code>.safetensors</code> final dans <code>ComfyUI/models/loras/</code>.</li>
+        <h2>Suivi en direct</h2>
+        <div id="tr-summary" style="font-size:13.5px;color:var(--text-secondary);">Chargement de l’état…</div>
+        <pre class="log-box" id="tr-logs">Aucun journal pour l’instant.</pre>
+        <h2 style="margin-top:18px;">Étapes clés</h2>
+        <ol style="margin:0;padding-left:18px;color:var(--text-secondary);font-size:13px;display:flex;flex-direction:column;gap:6px;">
+          <li>Générez jusqu’à <strong>24 variations</strong> dans <strong>Dataset</strong>.</li>
+          <li>Dans la <strong>Galerie</strong>, cochez les meilleures et cliquez sur <strong>Enregistrer sur le pod (LoRA)</strong>.</li>
+          <li>Cliquez sur <strong>Lancer l’entraînement LoRA</strong> ci-contre.</li>
+          <li>À la fin, le fichier <code>.safetensors</code> est copié automatiquement dans <code>models/loras/</code>.</li>
         </ol>
       </aside>
     </div>
@@ -928,17 +948,19 @@ function renderTraining() {
 
   const variantSel = document.getElementById('tr-variant');
   const stepsInput = document.getElementById('tr-steps');
-  const cmdHint = document.getElementById('tr-cmd-hint');
+  const startBtn = document.getElementById('btn-tr-start');
+  const stopBtn = document.getElementById('btn-tr-stop');
+  const badgesEl = document.getElementById('tr-status-badges');
+  const summaryEl = document.getElementById('tr-summary');
+  const logsEl = document.getElementById('tr-logs');
+
   variantSel.addEventListener('change', () => {
-    const isRaw = variantSel.value === 'krea2_raw';
-    stepsInput.value = isRaw ? '2000' : '1500';
-    cmdHint.textContent = isRaw ? 'python run.py krea2_raw_lora_config.yaml' : 'python run.py krea2_lora_config.yaml';
+    stepsInput.value = variantSel.value === 'krea2_raw' ? '2000' : '1500';
   });
 
-  document.getElementById('training-form').addEventListener('submit', async (e) => {
-    e.preventDefault();
+  const getPayload = () => {
     const variant = variantSel.value;
-    const payload = {
+    return {
       name: document.getElementById('tr-name').value.trim(),
       trigger: document.getElementById('tr-trigger').value.trim(),
       dataset_path: document.getElementById('tr-dataset').value.trim(),
@@ -946,6 +968,92 @@ function renderTraining() {
       steps: Number.parseInt(stepsInput.value, 10) || (variant === 'krea2_raw' ? 2000 : 1500),
       variant,
     };
+  };
+
+  const refreshTrainingStatus = async () => {
+    if (!document.getElementById('tr-status-badges')) return;
+    try {
+      const st = await apiJson('/api/training/status');
+      const aiBadge = st.ai_toolkit_ready
+        ? '<span class="badge badge-ok">ai-toolkit prêt</span>'
+        : '<span class="badge badge-warn">ai-toolkit manquant</span>';
+      const hfBadge = st.hf_token_set
+        ? '<span class="badge badge-ok">HF_TOKEN détecté</span>'
+        : '<span class="badge badge-err">HF_TOKEN absent</span>';
+      const runBadge =
+        st.status === 'running'
+          ? '<span class="badge badge-warn">Entraînement en cours…</span>'
+          : st.status === 'done'
+            ? '<span class="badge badge-ok">Terminé</span>'
+            : st.status === 'error'
+              ? '<span class="badge badge-err">Erreur</span>'
+              : st.status === 'stopped'
+                ? '<span class="badge badge-neutral">Arrêté</span>'
+                : '<span class="badge badge-neutral">En attente</span>';
+      badgesEl.innerHTML = `${aiBadge}${hfBadge}${runBadge}`;
+
+      startBtn.disabled = Boolean(st.running);
+      stopBtn.hidden = !st.running;
+
+      if (st.status === 'running') {
+        summaryEl.innerHTML = `Entraînement de <strong>${esc(st.name)}</strong> (${esc(st.variant)}) en cours…`;
+      } else if (st.status === 'done' && st.copied_lora) {
+        summaryEl.innerHTML = `<span class="badge badge-ok">LoRA prêt !</span> <code>${esc(st.copied_lora)}</code> copié dans <code>models/loras/</code>. Cliquez sur <strong>Actualiser</strong> puis utilisez-le dans <strong>Images (Krea 2)</strong>.`;
+      } else if (st.status === 'done') {
+        summaryEl.textContent = `Entraînement terminé. Vérifiez ${st.output_dir}.`;
+      } else if (st.error) {
+        summaryEl.innerHTML = `<span style="color:#ffc2c2;">${esc(st.error)}</span>`;
+      } else if (!st.ai_toolkit_ready) {
+        summaryEl.innerHTML = `<code>ai-toolkit</code> est encore en cours d’installation ou absent. Suivez <code>/tmp/atelier-logs/ai-toolkit-install.log</code>.`;
+      } else if (!st.hf_token_set) {
+        summaryEl.innerHTML = `Ajoutez <code>HF_TOKEN</code> dans les variables du template RunPod pour lancer l’entraînement.`;
+      } else {
+        summaryEl.textContent = 'Prêt à lancer un entraînement LoRA Krea 2.';
+      }
+
+      logsEl.textContent = st.logs || 'Aucun journal pour l’instant.';
+      logsEl.scrollTop = logsEl.scrollHeight;
+
+      if (st.running && !state.trainingPollTimer) {
+        state.trainingPollTimer = setInterval(refreshTrainingStatus, 3000);
+      } else if (!st.running && state.trainingPollTimer) {
+        clearInterval(state.trainingPollTimer);
+        state.trainingPollTimer = null;
+      }
+    } catch (err) {
+      summaryEl.textContent = `Impossible de lire le statut : ${err.message}`;
+    }
+  };
+
+  startBtn.addEventListener('click', async () => {
+    startBtn.disabled = true;
+    try {
+      const res = await apiJson('/api/training/start', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(getPayload()),
+      });
+      showToast(`Entraînement « ${res.name} » lancé !`, 'ok');
+      await refreshTrainingStatus();
+    } catch (err) {
+      showToast(err.message, 'err');
+      startBtn.disabled = false;
+    }
+  });
+
+  stopBtn.addEventListener('click', async () => {
+    try {
+      await apiJson('/api/training/stop', { method: 'POST' });
+      showToast('Signal d’arrêt envoyé.', 'info');
+      await refreshTrainingStatus();
+    } catch (err) {
+      showToast(err.message, 'err');
+    }
+  });
+
+  document.getElementById('training-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const payload = getPayload();
     try {
       const res = await fetch('/api/training/config', {
         method: 'POST',
@@ -957,7 +1065,7 @@ function renderTraining() {
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `${payload.name || 'krea2_lora'}_${variant === 'krea2_raw' ? 'raw_' : ''}config.yaml`;
+      a.download = `${payload.name || 'krea2_lora'}_${payload.variant === 'krea2_raw' ? 'raw_' : ''}config.yaml`;
       a.click();
       URL.revokeObjectURL(url);
       showToast('Configuration YAML Krea 2 téléchargée.', 'ok');
@@ -965,6 +1073,8 @@ function renderTraining() {
       showToast(err.message, 'err');
     }
   });
+
+  await refreshTrainingStatus();
 }
 
 /* Page Galerie + export dataset */
@@ -1031,7 +1141,7 @@ async function renderGallery() {
   mainEl.innerHTML = `
     <div class="page-head">
       <h1>Galerie</h1>
-      <p>Retrouvez vos images et vidéos générées, filtrez par module et sélectionnez des images pour exporter votre dataset LoRA.</p>
+      <p>Retrouvez vos images et vidéos générées, filtrez par module et sélectionnez des images pour préparer votre entraînement LoRA Krea 2.</p>
     </div>
 
     <div class="chip-row" role="group" aria-label="Filtrer par module">
@@ -1046,7 +1156,8 @@ async function renderGallery() {
     <div class="toolbar">
       <button type="button" class="btn btn-secondary btn-sm" id="btn-gallery-refresh">Rafraîchir</button>
       <input type="text" id="export-trigger" value="ohwx_persona" aria-label="Mot déclencheur pour l'export" placeholder="Mot déclencheur (ex. ohwx_maya)" style="max-width:220px;background:var(--bg-surface);border:1px solid var(--border-strong);border-radius:var(--radius-sm);padding:8px 10px;color:var(--text-primary);">
-      <button type="button" class="btn btn-primary btn-sm" id="btn-export-dataset" ${selectedCount === 0 ? 'disabled' : ''}>Exporter en zip dataset (${selectedCount})</button>
+      <button type="button" class="btn btn-primary btn-sm" id="btn-save-dataset" ${selectedCount === 0 ? 'disabled' : ''}>Enregistrer sur le pod (LoRA) (${selectedCount})</button>
+      <button type="button" class="btn btn-secondary btn-sm" id="btn-export-dataset" ${selectedCount === 0 ? 'disabled' : ''}>Exporter en zip (${selectedCount})</button>
     </div>
 
     ${gridHtml}
@@ -1069,21 +1180,48 @@ async function renderGallery() {
       if (cb.checked) state.selectedGallery.add(key);
       else state.selectedGallery.delete(key);
       cb.closest('.media-card')?.classList.toggle('is-selected', cb.checked);
+      const count = state.selectedGallery.size;
       const exportBtn = document.getElementById('btn-export-dataset');
-      exportBtn.disabled = state.selectedGallery.size === 0;
-      exportBtn.textContent = `Exporter en zip dataset (${state.selectedGallery.size})`;
+      const saveBtn = document.getElementById('btn-save-dataset');
+      exportBtn.disabled = count === 0;
+      exportBtn.textContent = `Exporter en zip (${count})`;
+      saveBtn.disabled = count === 0;
+      saveBtn.textContent = `Enregistrer sur le pod (LoRA) (${count})`;
     });
   });
 
   document.getElementById('btn-gallery-refresh').addEventListener('click', renderGallery);
 
-  document.getElementById('btn-export-dataset').addEventListener('click', async () => {
-    const trigger = document.getElementById('export-trigger').value.trim() || 'ohwx_persona';
+  const collectSelected = () => {
     const items = [];
     for (const key of state.selectedGallery) {
       const [subfolder, filename, type] = key.split('|');
       items.push({ subfolder, filename, type });
     }
+    return items;
+  };
+
+  document.getElementById('btn-save-dataset').addEventListener('click', async () => {
+    const trigger = document.getElementById('export-trigger').value.trim() || 'ohwx_persona';
+    const items = collectSelected();
+    if (!items.length) return;
+    try {
+      const res = await apiJson('/api/dataset/save', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ trigger, items, folder_name: trigger }),
+      });
+      state.lastSavedDataset = { path: res.path, trigger: res.trigger, name: res.name };
+      showToast(`${res.count} image(s) enregistrée(s) dans ${res.path}`, 'ok');
+      location.hash = '#/training';
+    } catch (err) {
+      showToast(err.message, 'err');
+    }
+  });
+
+  document.getElementById('btn-export-dataset').addEventListener('click', async () => {
+    const trigger = document.getElementById('export-trigger').value.trim() || 'ohwx_persona';
+    const items = collectSelected();
     if (!items.length) return;
     try {
       const res = await fetch('/api/dataset/export', {
@@ -1305,6 +1443,11 @@ function renderRoute() {
   const full = currentRoute();
   const [path, queryStr] = full.split('?');
   const params = new URLSearchParams(queryStr || '');
+
+  if (path !== '/training' && state.trainingPollTimer) {
+    clearInterval(state.trainingPollTimer);
+    state.trainingPollTimer = null;
+  }
 
   if (path === '/') renderHome();
   else if (path.startsWith('/module/')) renderModulePage(path.replace('/module/', ''));

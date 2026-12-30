@@ -5,7 +5,12 @@ from __future__ import annotations
 import base64
 import io
 import os
+import re
 import secrets
+import shutil
+import subprocess
+import sys
+import threading
 import uuid
 import zipfile
 from pathlib import Path
@@ -27,6 +32,7 @@ from workflow_engine import (
     load_manifest,
     render_training_yaml,
     sanitize_filename,
+    sanitize_prefix,
     sanitize_subfolder,
 )
 
@@ -567,6 +573,177 @@ async def api_dataset_export(payload: DatasetExportRequest) -> Response:
     )
 
 
+_SAFE_NAME_RE = re.compile(r"[^a-zA-Z0-9_-]+")
+_DATASET_IMAGE_EXTS = {".png", ".jpg", ".jpeg", ".webp"}
+
+
+def get_datasets_dir() -> Path:
+    env_dir = os.environ.get("ATELIER_DATASETS_DIR", "").strip()
+    if env_dir:
+        return Path(env_dir)
+    for candidate in (Path("/workspace-global/datasets"), Path("/workspace/datasets")):
+        if candidate.parent.is_dir() and os.access(candidate.parent, os.W_OK):
+            return candidate
+    return ROOT_DIR / "datasets"
+
+
+def get_ai_toolkit_dir() -> Path:
+    env_dir = os.environ.get("AI_TOOLKIT_DIR", "").strip()
+    return Path(env_dir) if env_dir else Path("/opt/ai-toolkit")
+
+
+def get_loras_dir() -> Path:
+    env_dir = os.environ.get("COMFY_LORAS_DIR", "").strip()
+    if env_dir:
+        return Path(env_dir)
+    for candidate in (
+        Path("/workspace-global/models/loras"),
+        Path("/workspace/models/loras"),
+        Path("/opt/ComfyUI/models/loras"),
+        ROOT_DIR / "ComfyUI" / "models" / "loras",
+    ):
+        if candidate.is_dir():
+            return candidate
+    return ROOT_DIR / "ComfyUI" / "models" / "loras"
+
+
+def get_log_dir() -> Path:
+    env_dir = os.environ.get("ATELIER_LOG_DIR", "").strip()
+    return Path(env_dir) if env_dir else Path("/tmp/atelier-logs")
+
+
+def _tail_lines(path: Path | None, max_lines: int = 80) -> str:
+    if not path or not path.is_file():
+        return ""
+    try:
+        lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
+        return "\n".join(lines[-max_lines:])
+    except OSError:
+        return ""
+
+
+_TRAINING_LOCK = threading.Lock()
+_TRAINING_STATE: dict[str, Any] = {
+    "proc": None,
+    "status": "idle",
+    "name": "",
+    "variant": "krea2_turbo",
+    "output_dir": "",
+    "log_path": None,
+    "copied_lora": "",
+    "exit_code": None,
+    "error": "",
+}
+
+
+class DatasetSaveRequest(BaseModel):
+    trigger: str = Field(..., min_length=1, max_length=64)
+    items: list[DatasetItem] = Field(..., min_length=1, max_length=100)
+    folder_name: str = ""
+
+
+@app.post("/api/dataset/save", dependencies=[Depends(require_auth)])
+async def api_dataset_save(payload: DatasetSaveRequest) -> dict[str, Any]:
+    comfy_url = get_comfy_url()
+    trigger = payload.trigger.strip()
+    raw_folder = (payload.folder_name or trigger).strip()
+    safe_folder = _SAFE_NAME_RE.sub("_", raw_folder).strip("_") or "persona_v1"
+    dest_dir = get_datasets_dir() / safe_folder
+    dest_dir.mkdir(parents=True, exist_ok=True)
+
+    lib = load_library()
+    default_captions = [p.get("caption", "") for p in lib.get("dataset_prompts", [])]
+
+    async with httpx.AsyncClient(timeout=30.0) as client:
+        for idx, item in enumerate(payload.items, start=1):
+            try:
+                safe_file = sanitize_filename(item.filename)
+                safe_sub = sanitize_subfolder(item.subfolder)
+            except ValueError as exc:
+                raise HTTPException(status_code=400, detail=str(exc)) from exc
+            if item.type not in {"output", "input", "temp"}:
+                raise HTTPException(status_code=400, detail="Type de média invalide.")
+
+            resp = await client.get(
+                f"{comfy_url}/view",
+                params={"filename": safe_file, "subfolder": safe_sub, "type": item.type},
+            )
+            if resp.status_code >= 400:
+                raise HTTPException(
+                    status_code=404,
+                    detail=f"Impossible de récupérer {safe_file} depuis ComfyUI.",
+                )
+            ext = Path(safe_file).suffix.lower() or ".png"
+            stem = f"{idx:03d}"
+            (dest_dir / f"{stem}{ext}").write_bytes(resp.content)
+            desc = item.caption.strip() or (
+                default_captions[(idx - 1) % len(default_captions)] if default_captions else "portrait"
+            )
+            (dest_dir / f"{stem}.txt").write_text(f"{trigger}, {desc}\n", encoding="utf-8")
+
+    return {
+        "path": str(dest_dir),
+        "count": len(payload.items),
+        "trigger": trigger,
+        "name": safe_folder,
+    }
+
+
+def _copy_best_lora(output_dir: Path, safe_name: str) -> str:
+    search_dirs = [output_dir / safe_name, output_dir]
+    candidates: list[Path] = []
+    exact_match: Path | None = None
+    for d in search_dirs:
+        if not d.is_dir():
+            continue
+        for p in d.rglob("*.safetensors"):
+            if not p.is_file():
+                continue
+            candidates.append(p)
+            if p.name == f"{safe_name}.safetensors":
+                exact_match = p
+    chosen = exact_match or (max(candidates, key=lambda p: p.stat().st_mtime) if candidates else None)
+    if chosen is None:
+        return ""
+    loras_dir = get_loras_dir()
+    loras_dir.mkdir(parents=True, exist_ok=True)
+    target = loras_dir / chosen.name
+    shutil.copy2(chosen, target)
+    return target.name
+
+
+def _monitor_training(proc: subprocess.Popen[Any], log_fh: Any, safe_name: str, output_dir: Path) -> None:
+    try:
+        rc = proc.wait()
+    finally:
+        try:
+            log_fh.close()
+        except Exception:
+            pass
+
+    copied = ""
+    err_msg = ""
+    if rc == 0:
+        try:
+            copied = _copy_best_lora(output_dir, safe_name)
+        except Exception as exc:
+            err_msg = f"Copie du LoRA impossible : {exc}"
+
+    with _TRAINING_LOCK:
+        if _TRAINING_STATE.get("proc") is proc:
+            _TRAINING_STATE["proc"] = None
+            _TRAINING_STATE["exit_code"] = rc
+            if _TRAINING_STATE["status"] == "stopped":
+                pass
+            elif rc == 0:
+                _TRAINING_STATE["status"] = "done"
+                _TRAINING_STATE["copied_lora"] = copied
+                _TRAINING_STATE["error"] = err_msg
+            else:
+                _TRAINING_STATE["status"] = "error"
+                _TRAINING_STATE["error"] = f"Entraînement terminé avec le code {rc}. Consultez le journal ci-dessous."
+
+
 class TrainingConfigRequest(BaseModel):
     name: str = "persona_v1"
     trigger: str = "ohwx_persona"
@@ -574,6 +751,145 @@ class TrainingConfigRequest(BaseModel):
     output_dir: str = "/workspace/lora_output"
     steps: int = 1500
     variant: str = "krea2_turbo"
+
+
+@app.get("/api/training/status", dependencies=[Depends(require_auth)])
+async def api_training_status() -> dict[str, Any]:
+    ai_dir = get_ai_toolkit_dir()
+    ai_ready = (ai_dir / "run.py").is_file()
+    hf_token_set = bool(os.environ.get("HF_TOKEN", "").strip())
+    with _TRAINING_LOCK:
+        proc = _TRAINING_STATE.get("proc")
+        running = proc is not None and proc.poll() is None
+        status = _TRAINING_STATE["status"] if running or _TRAINING_STATE["status"] != "running" else "idle"
+        return {
+            "ai_toolkit_ready": ai_ready,
+            "ai_toolkit_dir": str(ai_dir),
+            "hf_token_set": hf_token_set,
+            "datasets_dir": str(get_datasets_dir()),
+            "loras_dir": str(get_loras_dir()),
+            "running": running,
+            "status": status,
+            "name": _TRAINING_STATE["name"],
+            "variant": _TRAINING_STATE["variant"],
+            "output_dir": _TRAINING_STATE["output_dir"],
+            "copied_lora": _TRAINING_STATE["copied_lora"],
+            "exit_code": _TRAINING_STATE["exit_code"],
+            "error": _TRAINING_STATE["error"],
+            "logs": _tail_lines(_TRAINING_STATE["log_path"]),
+        }
+
+
+@app.post("/api/training/start", dependencies=[Depends(require_auth)])
+async def api_training_start(payload: TrainingConfigRequest) -> dict[str, Any]:
+    ai_dir = get_ai_toolkit_dir()
+    run_py = ai_dir / "run.py"
+    if not run_py.is_file():
+        raise HTTPException(
+            status_code=400,
+            detail=f"ai-toolkit introuvable dans {ai_dir}. Lancez ./scripts/install_ai_toolkit.sh ou redémarrez le pod avec lora-train.",
+        )
+    if not os.environ.get("HF_TOKEN", "").strip():
+        raise HTTPException(
+            status_code=400,
+            detail="Variable HF_TOKEN absente. Ajoutez votre token Hugging Face (après acceptation de la licence Krea 2).",
+        )
+    ds_dir = Path(payload.dataset_path.strip())
+    if not ds_dir.is_dir():
+        raise HTTPException(status_code=400, detail=f"Dossier dataset introuvable : {ds_dir}")
+    images = [p for p in ds_dir.iterdir() if p.is_file() and p.suffix.lower() in _DATASET_IMAGE_EXTS]
+    if not images:
+        raise HTTPException(status_code=400, detail=f"Aucune image trouvée dans {ds_dir}.")
+
+    with _TRAINING_LOCK:
+        proc = _TRAINING_STATE.get("proc")
+        if proc is not None and proc.poll() is None:
+            raise HTTPException(status_code=409, detail="Un entraînement LoRA est déjà en cours.")
+
+    try:
+        yaml_text = render_training_yaml(
+            name=payload.name,
+            trigger=payload.trigger,
+            dataset_path=str(ds_dir),
+            output_dir=payload.output_dir,
+            steps=payload.steps,
+            variant=payload.variant,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    safe_name = _SAFE_NAME_RE.sub("_", (payload.name or "persona_v1").strip()).strip("_") or "persona_v1"
+    out_dir = Path(payload.output_dir.strip() or "/workspace/lora_output")
+    out_dir.mkdir(parents=True, exist_ok=True)
+    log_dir = get_log_dir()
+    log_dir.mkdir(parents=True, exist_ok=True)
+    yaml_path = log_dir / f"lora_{safe_name}.yaml"
+    yaml_path.write_text(yaml_text, encoding="utf-8")
+    log_path = log_dir / "training.log"
+
+    # Best-effort VRAM release from ComfyUI before training
+    comfy_url = get_comfy_url()
+    try:
+        async with httpx.AsyncClient(timeout=5.0) as client:
+            await client.post(f"{comfy_url}/free", json={"unload_models": True, "free_memory": True})
+    except Exception:
+        pass
+
+    venv_py = ai_dir / ".venv" / "bin" / "python"
+    py_bin = str(venv_py) if venv_py.is_file() and os.access(venv_py, os.X_OK) else sys.executable
+
+    log_fh = open(log_path, "w", encoding="utf-8")
+    try:
+        new_proc = subprocess.Popen(
+            [py_bin, str(run_py), str(yaml_path)],
+            cwd=str(ai_dir),
+            stdout=log_fh,
+            stderr=subprocess.STDOUT,
+            env=os.environ.copy(),
+        )
+    except Exception as exc:
+        log_fh.close()
+        raise HTTPException(status_code=500, detail=f"Impossible de démarrer ai-toolkit : {exc}") from exc
+
+    with _TRAINING_LOCK:
+        _TRAINING_STATE.update({
+            "proc": new_proc,
+            "status": "running",
+            "name": safe_name,
+            "variant": payload.variant,
+            "output_dir": str(out_dir),
+            "log_path": log_path,
+            "copied_lora": "",
+            "exit_code": None,
+            "error": "",
+        })
+
+    threading.Thread(target=_monitor_training, args=(new_proc, log_fh, safe_name, out_dir), daemon=True).start()
+    return {
+        "started": True,
+        "name": safe_name,
+        "variant": payload.variant,
+        "yaml_path": str(yaml_path),
+        "log_path": str(log_path),
+    }
+
+
+@app.post("/api/training/stop", dependencies=[Depends(require_auth)])
+async def api_training_stop() -> dict[str, Any]:
+    with _TRAINING_LOCK:
+        proc = _TRAINING_STATE.get("proc")
+        if proc is None or proc.poll() is not None:
+            return {"stopped": False, "status": _TRAINING_STATE["status"]}
+        _TRAINING_STATE["status"] = "stopped"
+    try:
+        proc.terminate()
+        try:
+            proc.wait(timeout=5.0)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+    except Exception:
+        pass
+    return {"stopped": True, "status": "stopped"}
 
 
 @app.post("/api/training/config", dependencies=[Depends(require_auth)])

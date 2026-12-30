@@ -351,3 +351,126 @@ def test_basic_auth_protection(mock_comfy_url, monkeypatch):
     assert client.get("/api/status", headers={"Authorization": f"Basic {token}"}).status_code == 200
     bad = base64.b64encode(b"atelier:wrong").decode("ascii")
     assert client.get("/api/status", headers={"Authorization": f"Basic {bad}"}).status_code == 401
+
+
+def test_dataset_save_and_training_runner(mock_comfy_url, monkeypatch, tmp_path):
+    datasets_dir = tmp_path / "datasets"
+    ai_dir = tmp_path / "ai-toolkit"
+    loras_dir = tmp_path / "loras"
+    out_dir = tmp_path / "lora_out"
+    log_dir = tmp_path / "logs"
+    ai_dir.mkdir(parents=True)
+
+    monkeypatch.setenv("COMFY_URL", mock_comfy_url)
+    monkeypatch.delenv("PANEL_PASSWORD", raising=False)
+    monkeypatch.setenv("ATELIER_DATASETS_DIR", str(datasets_dir))
+    monkeypatch.setenv("AI_TOOLKIT_DIR", str(ai_dir))
+    monkeypatch.setenv("COMFY_LORAS_DIR", str(loras_dir))
+    monkeypatch.setenv("ATELIER_LOG_DIR", str(log_dir))
+    monkeypatch.delenv("HF_TOKEN", raising=False)
+
+    # Reset in-memory training state
+    with server._TRAINING_LOCK:
+        server._TRAINING_STATE.update({
+            "proc": None,
+            "status": "idle",
+            "name": "",
+            "variant": "krea2_turbo",
+            "output_dir": "",
+            "log_path": None,
+            "copied_lora": "",
+            "exit_code": None,
+            "error": "",
+        })
+
+    client = TestClient(server.app)
+
+    # Generate one image via mock ComfyUI
+    r = client.post("/api/run/image", json={"prompt": "studio portrait", "lora_name": "", "seed": 99})
+    assert r.status_code == 200
+    pid = r.json()["prompt_ids"][0]
+    time.sleep(0.2)
+    out_item = client.get(f"/api/jobs/{pid}").json()["outputs"][0]
+
+    # Save dataset directly to pod folder
+    sr = client.post(
+        "/api/dataset/save",
+        json={
+            "trigger": "ohwx_maya",
+            "folder_name": "maya_ds",
+            "items": [
+                {"filename": out_item["filename"], "subfolder": out_item["subfolder"], "type": "output", "caption": "studio portrait"}
+            ],
+        },
+    )
+    assert sr.status_code == 200
+    saved = sr.json()
+    assert saved["count"] == 1
+    ds_path = Path(saved["path"])
+    assert (ds_path / "001.png").is_file()
+    assert (ds_path / "001.txt").read_text(encoding="utf-8").startswith("ohwx_maya, studio portrait")
+
+    # Status before ai-toolkit & HF_TOKEN
+    st0 = client.get("/api/training/status").json()
+    assert st0["ai_toolkit_ready"] is False
+    assert st0["hf_token_set"] is False
+
+    # Start fails cleanly when ai-toolkit missing
+    assert client.post(
+        "/api/training/start",
+        json={"name": "maya_v1", "trigger": "ohwx_maya", "dataset_path": str(ds_path), "output_dir": str(out_dir)},
+    ).status_code == 400
+
+    # Create mock ai-toolkit run.py that produces a safetensors output
+    mock_run = ai_dir / "run.py"
+    mock_run.write_text(
+        "import sys, pathlib, re\n"
+        "cfg = pathlib.Path(sys.argv[1]).read_text(encoding='utf-8')\n"
+        "name = re.search(r'name:\\s*\"([^\"]+)\"', cfg).group(1)\n"
+        "out = re.search(r'training_folder:\\s*\"([^\"]+)\"', cfg).group(1)\n"
+        "target = pathlib.Path(out) / name\n"
+        "target.mkdir(parents=True, exist_ok=True)\n"
+        "(target / f'{name}.safetensors').write_bytes(b'MOCK_LORA_BYTES')\n"
+        "print('Mock Krea 2 LoRA training completed!')\n",
+        encoding="utf-8",
+    )
+
+    # Still fails when HF_TOKEN is missing
+    assert client.post(
+        "/api/training/start",
+        json={"name": "maya_v1", "trigger": "ohwx_maya", "dataset_path": str(ds_path), "output_dir": str(out_dir)},
+    ).status_code == 400
+
+    # Now set HF_TOKEN and launch full simulated training run
+    monkeypatch.setenv("HF_TOKEN", "hf_test_dummy")
+    st1 = client.get("/api/training/status").json()
+    assert st1["ai_toolkit_ready"] is True
+    assert st1["hf_token_set"] is True
+
+    start_r = client.post(
+        "/api/training/start",
+        json={
+            "name": "maya_v1",
+            "trigger": "ohwx_maya",
+            "dataset_path": str(ds_path),
+            "output_dir": str(out_dir),
+            "steps": 1500,
+            "variant": "krea2_turbo",
+        },
+    )
+    assert start_r.status_code == 200
+    assert start_r.json()["started"] is True
+
+    final_status = None
+    for _ in range(40):
+        final_status = client.get("/api/training/status").json()
+        if not final_status["running"] and final_status["status"] in ("done", "error"):
+            break
+        time.sleep(0.1)
+
+    assert final_status is not None
+    assert final_status["status"] == "done"
+    assert final_status["copied_lora"] == "maya_v1.safetensors"
+    assert (loras_dir / "maya_v1.safetensors").read_bytes() == b"MOCK_LORA_BYTES"
+    assert "Mock Krea 2 LoRA training completed!" in final_status["logs"]
+
