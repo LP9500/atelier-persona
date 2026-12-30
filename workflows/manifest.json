@@ -1,0 +1,619 @@
+{
+  "modules": [
+    {
+      "id": "image",
+      "label": "Générateur d'images",
+      "short_label": "Images",
+      "description": "Générez des portraits et scènes photoréalistes avec Flux Krea dev et votre LoRA personnage optionnel.",
+      "workflow": "image_flux_krea.json",
+      "profile": "image",
+      "doc_slug": "07-generer-des-images",
+      "required_models": [
+        { "node_class": "UNETLoader", "input": "unet_name", "file": "flux1-krea-dev_fp8_scaled.safetensors" },
+        { "node_class": "DualCLIPLoader", "input": "clip_name1", "file": "clip_l.safetensors" },
+        { "node_class": "DualCLIPLoader", "input": "clip_name2", "file": "t5xxl_fp8_e4m3fn_scaled.safetensors" },
+        { "node_class": "VAELoader", "input": "vae_name", "file": "ae.safetensors" }
+      ],
+      "optional_nodes": {
+        "4": {
+          "param": "lora_name",
+          "passthrough_input": "model"
+        }
+      },
+      "removable_inputs": {},
+      "params": [
+        {
+          "name": "prompt",
+          "label": "Prompt (description en anglais recommandée)",
+          "type": "textarea",
+          "default": "Natural candid portrait of a smiling adult woman in her late twenties wearing a beige knit sweater in a sunlit Parisian cafe, shallow depth of field, natural skin texture, film grain, 35mm photography",
+          "target": ["5", "text"]
+        },
+        {
+          "name": "lora_name",
+          "label": "LoRA personnage (laisser vide pour désactiver)",
+          "type": "lora",
+          "default": "",
+          "target": ["4", "lora_name"]
+        },
+        {
+          "name": "lora_strength",
+          "label": "Force du LoRA",
+          "type": "float",
+          "default": 1.0,
+          "min": 0.0,
+          "max": 2.0,
+          "step": 0.05,
+          "target": ["4", "strength_model"]
+        },
+        {
+          "name": "width",
+          "label": "Largeur (px)",
+          "type": "select",
+          "default": 896,
+          "options": [768, 832, 896, 1024, 1152, 1280],
+          "target": ["8", "width"]
+        },
+        {
+          "name": "height",
+          "label": "Hauteur (px)",
+          "type": "select",
+          "default": 1152,
+          "options": [768, 832, 896, 1024, 1152, 1280],
+          "target": ["8", "height"]
+        },
+        {
+          "name": "steps",
+          "label": "Étapes (steps)",
+          "type": "int",
+          "default": 28,
+          "min": 10,
+          "max": 60,
+          "target": ["9", "steps"]
+        },
+        {
+          "name": "guidance",
+          "label": "Guidage Flux",
+          "type": "float",
+          "default": 4.5,
+          "min": 1.0,
+          "max": 10.0,
+          "step": 0.1,
+          "target": ["6", "guidance"]
+        },
+        {
+          "name": "seed",
+          "label": "Graine / Seed (-1 = aléatoire)",
+          "type": "seed",
+          "default": -1,
+          "min": -1,
+          "max": 2147483647,
+          "target": ["9", "seed"]
+        },
+        {
+          "name": "filename_prefix",
+          "label": "Préfixe de fichier",
+          "type": "text",
+          "default": "atelier/image",
+          "target": ["11", "filename_prefix"]
+        }
+      ]
+    },
+    {
+      "id": "carousel",
+      "label": "Générateur de carrousel",
+      "short_label": "Carrousel",
+      "description": "Créez une série cohérente de 2 à 8 images autour d'une même scène avec une action différente par diapositive.",
+      "workflow": "image_flux_krea.json",
+      "profile": "image",
+      "doc_slug": "09-carrousels",
+      "required_models": [
+        { "node_class": "UNETLoader", "input": "unet_name", "file": "flux1-krea-dev_fp8_scaled.safetensors" },
+        { "node_class": "DualCLIPLoader", "input": "clip_name1", "file": "clip_l.safetensors" },
+        { "node_class": "DualCLIPLoader", "input": "clip_name2", "file": "t5xxl_fp8_e4m3fn_scaled.safetensors" },
+        { "node_class": "VAELoader", "input": "vae_name", "file": "ae.safetensors" }
+      ],
+      "optional_nodes": {
+        "4": {
+          "param": "lora_name",
+          "passthrough_input": "model"
+        }
+      },
+      "removable_inputs": {},
+      "batch": {
+        "mode": "carousel",
+        "scene_param": "scene",
+        "actions_param": "actions",
+        "prompt_target": ["5", "text"],
+        "seed_target": ["9", "seed"],
+        "prefix_target": ["11", "filename_prefix"],
+        "default_prefix": "atelier/carousel"
+      },
+      "params": [
+        {
+          "name": "scene",
+          "label": "Scène commune (personnage, tenue, lieu, lumière)",
+          "type": "textarea",
+          "default": "Adult woman in her late twenties wearing a cream linen shirt and tailored trousers in a bright minimalist coffee shop, warm morning light through large windows, candid 35mm photography, natural skin texture",
+          "target": ["5", "text"]
+        },
+        {
+          "name": "actions",
+          "label": "Actions par slide (une ligne = une image)",
+          "type": "textarea",
+          "default": "looking at the menu with a soft smile\nholding a ceramic latte cup with both hands\nlaughing candidly while looking toward the window\nwriting notes in a small paper notebook",
+          "target": null
+        },
+        {
+          "name": "lora_name",
+          "label": "LoRA personnage (optionnel)",
+          "type": "lora",
+          "default": "",
+          "target": ["4", "lora_name"]
+        },
+        {
+          "name": "lora_strength",
+          "label": "Force du LoRA",
+          "type": "float",
+          "default": 1.0,
+          "min": 0.0,
+          "max": 2.0,
+          "step": 0.05,
+          "target": ["4", "strength_model"]
+        },
+        {
+          "name": "width",
+          "label": "Largeur (px)",
+          "type": "select",
+          "default": 896,
+          "options": [768, 832, 896, 1024, 1152],
+          "target": ["8", "width"]
+        },
+        {
+          "name": "height",
+          "label": "Hauteur (px)",
+          "type": "select",
+          "default": 1152,
+          "options": [768, 832, 896, 1024, 1152],
+          "target": ["8", "height"]
+        },
+        {
+          "name": "steps",
+          "label": "Étapes (steps)",
+          "type": "int",
+          "default": 28,
+          "min": 10,
+          "max": 60,
+          "target": ["9", "steps"]
+        },
+        {
+          "name": "guidance",
+          "label": "Guidage Flux",
+          "type": "float",
+          "default": 4.5,
+          "min": 1.0,
+          "max": 10.0,
+          "step": 0.1,
+          "target": ["6", "guidance"]
+        },
+        {
+          "name": "seed",
+          "label": "Seed de base (-1 = aléatoire, +i par slide)",
+          "type": "seed",
+          "default": -1,
+          "min": -1,
+          "max": 2147483647,
+          "target": ["9", "seed"]
+        },
+        {
+          "name": "series_name",
+          "label": "Nom de la série",
+          "type": "text",
+          "default": "serie_01",
+          "target": null
+        }
+      ]
+    },
+    {
+      "id": "edit",
+      "label": "Édition d'images (Img2Img)",
+      "short_label": "Édition",
+      "description": "Modifiez une tenue, un décor, un éclairage ou un objet avec Flux Kontext tout en préservant l'identité de votre personnage fictif.",
+      "workflow": "edit_flux_kontext.json",
+      "profile": "edit",
+      "doc_slug": "08-edition-img2img",
+      "ethics_banner": "Utilisez uniquement des images de personnages fictifs adultes ou de personnes ayant donné leur accord explicite. Ne réalisez jamais d'usurpation d'identité ni de face swap sans consentement.",
+      "required_models": [
+        { "node_class": "UNETLoader", "input": "unet_name", "file": "flux1-dev-kontext_fp8_scaled.safetensors" },
+        { "node_class": "DualCLIPLoader", "input": "clip_name1", "file": "clip_l.safetensors" },
+        { "node_class": "DualCLIPLoader", "input": "clip_name2", "file": "t5xxl_fp8_e4m3fn_scaled.safetensors" },
+        { "node_class": "VAELoader", "input": "vae_name", "file": "ae.safetensors" }
+      ],
+      "optional_nodes": {
+        "14": {
+          "param": "lora_name",
+          "passthrough_input": "model"
+        }
+      },
+      "removable_inputs": {},
+      "params": [
+        {
+          "name": "image",
+          "label": "Image source",
+          "type": "image",
+          "default": "input.png",
+          "target": ["4", "image"]
+        },
+        {
+          "name": "instruction",
+          "label": "Instruction de modification (en anglais)",
+          "type": "textarea",
+          "default": "Change the outfit to a tailored navy blazer over a white cotton shirt while keeping the face, identity, pose, and lighting identical",
+          "target": ["7", "text"]
+        },
+        {
+          "name": "lora_name",
+          "label": "LoRA personnage (optionnel)",
+          "type": "lora",
+          "default": "",
+          "target": ["14", "lora_name"]
+        },
+        {
+          "name": "lora_strength",
+          "label": "Force du LoRA",
+          "type": "float",
+          "default": 1.0,
+          "min": 0.0,
+          "max": 2.0,
+          "step": 0.05,
+          "target": ["14", "strength_model"]
+        },
+        {
+          "name": "steps",
+          "label": "Étapes (steps)",
+          "type": "int",
+          "default": 20,
+          "min": 10,
+          "max": 50,
+          "target": ["11", "steps"]
+        },
+        {
+          "name": "guidance",
+          "label": "Guidage Flux",
+          "type": "float",
+          "default": 2.5,
+          "min": 1.0,
+          "max": 8.0,
+          "step": 0.1,
+          "target": ["9", "guidance"]
+        },
+        {
+          "name": "seed",
+          "label": "Seed (-1 = aléatoire)",
+          "type": "seed",
+          "default": -1,
+          "min": -1,
+          "max": 2147483647,
+          "target": ["11", "seed"]
+        },
+        {
+          "name": "filename_prefix",
+          "label": "Préfixe de fichier",
+          "type": "text",
+          "default": "atelier/edit",
+          "target": ["13", "filename_prefix"]
+        }
+      ]
+    },
+    {
+      "id": "dataset",
+      "label": "Générateur de dataset",
+      "short_label": "Dataset",
+      "description": "Produisez automatiquement 20 variations cohérentes (angles, cadrages, expressions) à partir d'un portrait de référence pour entraîner un LoRA.",
+      "workflow": "edit_flux_kontext.json",
+      "profile": "edit",
+      "doc_slug": "05-creer-son-personnage-dataset",
+      "ethics_banner": "Partez exclusivement d'un portrait fictif (généré par IA) d'une personne adulte. N'utilisez jamais la photo d'un tiers sans son accord écrit.",
+      "required_models": [
+        { "node_class": "UNETLoader", "input": "unet_name", "file": "flux1-dev-kontext_fp8_scaled.safetensors" },
+        { "node_class": "DualCLIPLoader", "input": "clip_name1", "file": "clip_l.safetensors" },
+        { "node_class": "DualCLIPLoader", "input": "clip_name2", "file": "t5xxl_fp8_e4m3fn_scaled.safetensors" },
+        { "node_class": "VAELoader", "input": "vae_name", "file": "ae.safetensors" }
+      ],
+      "optional_nodes": {
+        "14": {
+          "param": "lora_name",
+          "passthrough_input": "model"
+        }
+      },
+      "removable_inputs": {},
+      "batch": {
+        "mode": "dataset",
+        "dataset_name_param": "character_name",
+        "prompt_target": ["7", "text"],
+        "seed_target": ["11", "seed"],
+        "prefix_target": ["13", "filename_prefix"],
+        "default_prefix": "atelier/dataset"
+      },
+      "params": [
+        {
+          "name": "image",
+          "label": "Portrait de référence du personnage fictif",
+          "type": "image",
+          "default": "input.png",
+          "target": ["4", "image"]
+        },
+        {
+          "name": "character_name",
+          "label": "Nom du personnage (dossier de sortie)",
+          "type": "text",
+          "default": "mon_personnage",
+          "target": null
+        },
+        {
+          "name": "count",
+          "label": "Nombre de variations (max 20)",
+          "type": "int",
+          "default": 20,
+          "min": 1,
+          "max": 20,
+          "target": null
+        },
+        {
+          "name": "lora_name",
+          "label": "LoRA existant (laisser vide pour un premier dataset)",
+          "type": "lora",
+          "default": "",
+          "target": ["14", "lora_name"]
+        },
+        {
+          "name": "steps",
+          "label": "Étapes (steps)",
+          "type": "int",
+          "default": 20,
+          "min": 10,
+          "max": 40,
+          "target": ["11", "steps"]
+        },
+        {
+          "name": "guidance",
+          "label": "Guidage Flux",
+          "type": "float",
+          "default": 2.5,
+          "min": 1.0,
+          "max": 8.0,
+          "step": 0.1,
+          "target": ["9", "guidance"]
+        },
+        {
+          "name": "seed",
+          "label": "Seed de base (-1 = aléatoire)",
+          "type": "seed",
+          "default": -1,
+          "min": -1,
+          "max": 2147483647,
+          "target": ["11", "seed"]
+        }
+      ]
+    },
+    {
+      "id": "video",
+      "label": "Générateur vidéo",
+      "short_label": "Vidéo",
+      "description": "Animez une image ou créez un court plan vidéo directement depuis un prompt avec Wan 2.2 TI2V 5B (Apache-2.0).",
+      "workflow": "video_wan22_ti2v.json",
+      "profile": "video",
+      "doc_slug": "10-video",
+      "required_models": [
+        { "node_class": "UNETLoader", "input": "unet_name", "file": "wan2.2_ti2v_5B_fp16.safetensors" },
+        { "node_class": "CLIPLoader", "input": "clip_name", "file": "umt5_xxl_fp8_e4m3fn_scaled.safetensors" },
+        { "node_class": "VAELoader", "input": "vae_name", "file": "wan2.2_vae.safetensors" }
+      ],
+      "optional_nodes": {},
+      "removable_inputs": {
+        "start_image": {
+          "param": "start_image",
+          "node": "8",
+          "input": "start_image",
+          "orphan_nodes": ["7"]
+        }
+      },
+      "params": [
+        {
+          "name": "prompt",
+          "label": "Description du mouvement et de la scène (en anglais)",
+          "type": "textarea",
+          "default": "The adult woman gently turns her head toward the camera and smiles warmly, natural breeze moving her hair, soft afternoon sunlight, handheld cinematic camera",
+          "target": ["5", "text"]
+        },
+        {
+          "name": "negative_prompt",
+          "label": "Prompt négatif",
+          "type": "textarea",
+          "default": "blurry, low quality, distorted, static frame, watermark, text, deformed hands, extra fingers",
+          "target": ["6", "text"]
+        },
+        {
+          "name": "start_image",
+          "label": "Image de départ (laisser vide pour le mode texte → vidéo)",
+          "type": "image",
+          "default": "",
+          "optional": true,
+          "target": ["7", "image"]
+        },
+        {
+          "name": "width",
+          "label": "Largeur (px)",
+          "type": "select",
+          "default": 704,
+          "options": [480, 704, 832, 1280],
+          "target": ["8", "width"]
+        },
+        {
+          "name": "height",
+          "label": "Hauteur (px)",
+          "type": "select",
+          "default": 1280,
+          "options": [480, 704, 832, 1280],
+          "target": ["8", "height"]
+        },
+        {
+          "name": "length",
+          "label": "Nombre d'images (121 ≈ 5 s à 24 fps)",
+          "type": "int",
+          "default": 121,
+          "min": 25,
+          "max": 161,
+          "step": 4,
+          "target": ["8", "length"]
+        },
+        {
+          "name": "fps",
+          "label": "Images par seconde (fps)",
+          "type": "select",
+          "default": 24,
+          "options": [16, 24],
+          "target": ["11", "fps"]
+        },
+        {
+          "name": "steps",
+          "label": "Étapes (steps)",
+          "type": "int",
+          "default": 20,
+          "min": 10,
+          "max": 40,
+          "target": ["9", "steps"]
+        },
+        {
+          "name": "cfg",
+          "label": "CFG",
+          "type": "float",
+          "default": 5.0,
+          "min": 1.0,
+          "max": 10.0,
+          "step": 0.5,
+          "target": ["9", "cfg"]
+        },
+        {
+          "name": "seed",
+          "label": "Seed (-1 = aléatoire)",
+          "type": "seed",
+          "default": -1,
+          "min": -1,
+          "max": 2147483647,
+          "target": ["9", "seed"]
+        },
+        {
+          "name": "filename_prefix",
+          "label": "Préfixe de fichier",
+          "type": "text",
+          "default": "atelier/video",
+          "target": ["12", "filename_prefix"]
+        }
+      ]
+    },
+    {
+      "id": "motion",
+      "label": "Motion Control (expérimental)",
+      "short_label": "Motion",
+      "badge": "Expérimental",
+      "description": "Transférez la gestuelle d'une courte vidéo de référence vers votre personnage fictif via Wan 2.1 VACE 1.3B (Apache-2.0) et contours Canny.",
+      "workflow": "motion_wan21_vace.json",
+      "profile": "motion",
+      "doc_slug": "11-motion-control",
+      "ethics_banner": "Module expérimental réservé aux personnages fictifs adultes. N'utilisez pas la vidéo ou l'image d'une personne réelle sans son consentement explicite.",
+      "required_models": [
+        { "node_class": "UNETLoader", "input": "unet_name", "file": "wan2.1_vace_1.3B_fp16.safetensors" },
+        { "node_class": "CLIPLoader", "input": "clip_name", "file": "umt5_xxl_fp8_e4m3fn_scaled.safetensors" },
+        { "node_class": "VAELoader", "input": "vae_name", "file": "wan_2.1_vae.safetensors" }
+      ],
+      "optional_nodes": {},
+      "removable_inputs": {},
+      "params": [
+        {
+          "name": "motion_video",
+          "label": "Vidéo de mouvement de référence (.mp4)",
+          "type": "video",
+          "default": "motion.mp4",
+          "target": ["7", "file"]
+        },
+        {
+          "name": "reference_image",
+          "label": "Image de référence du personnage",
+          "type": "image",
+          "default": "reference.png",
+          "target": ["11", "image"]
+        },
+        {
+          "name": "prompt",
+          "label": "Prompt positif (en anglais)",
+          "type": "textarea",
+          "default": "The adult person from the reference image follows the exact movement smoothly in soft daylight, natural fabric motion, photorealistic video",
+          "target": ["5", "text"]
+        },
+        {
+          "name": "negative_prompt",
+          "label": "Prompt négatif",
+          "type": "textarea",
+          "default": "blurry, low quality, distorted, watermark, text, deformed hands, extra limbs, flickering",
+          "target": ["6", "text"]
+        },
+        {
+          "name": "strength",
+          "label": "Force du contrôle",
+          "type": "float",
+          "default": 1.0,
+          "min": 0.1,
+          "max": 1.5,
+          "step": 0.05,
+          "target": ["13", "strength"]
+        },
+        {
+          "name": "length",
+          "label": "Nombre d'images (81 ≈ 5 s à 16 fps)",
+          "type": "int",
+          "default": 81,
+          "min": 17,
+          "max": 121,
+          "step": 4,
+          "target": ["13", "length"]
+        },
+        {
+          "name": "steps",
+          "label": "Étapes (steps)",
+          "type": "int",
+          "default": 20,
+          "min": 10,
+          "max": 40,
+          "target": ["14", "steps"]
+        },
+        {
+          "name": "cfg",
+          "label": "CFG",
+          "type": "float",
+          "default": 6.0,
+          "min": 1.0,
+          "max": 10.0,
+          "step": 0.5,
+          "target": ["14", "cfg"]
+        },
+        {
+          "name": "seed",
+          "label": "Seed (-1 = aléatoire)",
+          "type": "seed",
+          "default": -1,
+          "min": -1,
+          "max": 2147483647,
+          "target": ["14", "seed"]
+        },
+        {
+          "name": "filename_prefix",
+          "label": "Préfixe de fichier",
+          "type": "text",
+          "default": "atelier/motion",
+          "target": ["18", "filename_prefix"]
+        }
+      ]
+    }
+  ]
+}

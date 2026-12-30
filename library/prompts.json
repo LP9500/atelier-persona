@@ -1,0 +1,343 @@
+{
+  "dataset_prompts": [
+    {
+      "id": "ds-01",
+      "label": "Face neutre (studio)",
+      "caption": "front-facing studio portrait, neutral calm expression, plain light grey backdrop",
+      "instruction": "Show the same person facing straight ahead in a head-and-shoulders portrait with a calm neutral expression, against a plain seamless light grey studio backdrop, soft even lighting; keep face, identity, and hairstyle identical."
+    },
+    {
+      "id": "ds-02",
+      "label": "Face sourire léger (studio)",
+      "caption": "front-facing studio portrait, gentle relaxed smile, plain light grey backdrop",
+      "instruction": "Show the same person facing the camera with a gentle closed-mouth smile, plain light grey studio background, soft diffused lighting; keep face, identity, and hairstyle identical."
+    },
+    {
+      "id": "ds-03",
+      "label": "Face grand sourire (studio)",
+      "caption": "front-facing studio portrait, bright natural smile, plain light grey backdrop",
+      "instruction": "Show the same person facing forward with a warm open natural smile, soft even lighting, plain neutral light grey backdrop; keep face, identity, and hairstyle identical."
+    },
+    {
+      "id": "ds-04",
+      "label": "Trois-quarts gauche neutre",
+      "caption": "three-quarter view facing left, neutral expression, plain light grey backdrop",
+      "instruction": "Show the same person in a three-quarter view turned to the left with a calm neutral expression, plain light grey studio background; keep face, identity, and hairstyle identical."
+    },
+    {
+      "id": "ds-05",
+      "label": "Trois-quarts droit souriant",
+      "caption": "three-quarter view facing right, warm smile, plain light grey backdrop",
+      "instruction": "Show the same person in a three-quarter view turned to the right with a soft natural smile looking toward the camera, plain light grey backdrop; keep face, identity, and hairstyle identical."
+    },
+    {
+      "id": "ds-06",
+      "label": "Profil gauche pur",
+      "caption": "left side profile portrait, relaxed expression, plain light grey backdrop",
+      "instruction": "Show the same person in a clean left side profile head-and-shoulders view against a plain light grey studio backdrop, soft balanced lighting; keep face, identity, and hairstyle identical."
+    },
+    {
+      "id": "ds-07",
+      "label": "Profil droit pur",
+      "caption": "right side profile portrait, relaxed expression, plain light grey backdrop",
+      "instruction": "Show the same person in a clean right side profile head-and-shoulders view against a plain light grey studio backdrop, soft balanced lighting; keep face, identity, and hairstyle identical."
+    },
+    {
+      "id": "ds-08",
+      "label": "Gros plan visage",
+      "caption": "close-up face portrait, focused calm eyes, natural skin texture",
+      "instruction": "Show a tight close-up portrait of the same person's face with sharp focus on the eyes and natural skin texture, plain soft neutral background; keep face, identity, and hairstyle identical."
+    },
+    {
+      "id": "ds-09",
+      "label": "Plan taille (debout)",
+      "caption": "waist-up medium shot, relaxed posture, neutral indoor wall",
+      "instruction": "Show the same person in a waist-up medium portrait standing comfortably against a plain off-white indoor wall, wearing a simple cotton crew-neck top; keep face, identity, and hairstyle identical."
+    },
+    {
+      "id": "ds-10",
+      "label": "Plan large / plein pied",
+      "caption": "full-body standing shot, casual neutral outfit, plain light grey studio",
+      "instruction": "Show the same person from head to toe standing relaxed in a plain cream t-shirt, straight blue jeans, and white sneakers against a plain light grey studio floor and backdrop; keep face, identity, and hairstyle identical."
+    },
+    {
+      "id": "ds-11",
+      "label": "Rire spontané",
+      "caption": "candid laughing portrait, soft daylight, plain studio background",
+      "instruction": "Show the same person laughing warmly with head tilted slightly back, eyes slightly crinkled, soft natural studio lighting against a plain light grey background; keep face, identity, and hairstyle identical."
+    },
+    {
+      "id": "ds-12",
+      "label": "Expression surprise légère",
+      "caption": "portrait with lightly surprised curious expression, plain grey backdrop",
+      "instruction": "Show the same person with a subtle curious surprised expression, slightly raised eyebrows and relaxed posture, plain light grey studio background; keep face, identity, and hairstyle identical."
+    },
+    {
+      "id": "ds-13",
+      "label": "Expression concentrée / pensive",
+      "caption": "thoughtful calm expression looking slightly off-camera, soft side light",
+      "instruction": "Show the same person with a calm thoughtful expression looking slightly off-camera to the side, soft directional daylight, plain neutral studio backdrop; keep face, identity, and hairstyle identical."
+    },
+    {
+      "id": "ds-14",
+      "label": "Angle légèrement en plongée",
+      "caption": "high-angle head-and-shoulders portrait looking up softly, natural light",
+      "instruction": "Show the same person from a gentle slightly elevated camera angle looking softly upward into the lens with a light smile, plain light grey studio background; keep face, identity, and hairstyle identical."
+    },
+    {
+      "id": "ds-15",
+      "label": "Angle légèrement en contre-plongée",
+      "caption": "low-angle medium portrait, calm confident gaze, plain studio backdrop",
+      "instruction": "Show the same person from a gentle slightly lower camera angle with a calm confident gaze against a plain light grey studio backdrop; keep face, identity, and hairstyle identical."
+    },
+    {
+      "id": "ds-16",
+      "label": "Lumière fenêtre latérale",
+      "caption": "natural side window lighting portrait, soft shadows, indoor neutral wall",
+      "instruction": "Show the same person standing beside a window with soft natural daylight illuminating one side of the face and gentle shadows on the other, plain plaster wall behind; keep face, identity, and hairstyle identical."
+    },
+    {
+      "id": "ds-17",
+      "label": "Extérieur lumière couverte",
+      "caption": "outdoor overcast daylight portrait, soft neutral street background",
+      "instruction": "Show the same person outdoors in soft overcast daylight with a softly blurred neutral urban stone background, wearing a simple beige jacket; keep face, identity, and hairstyle identical."
+    },
+    {
+      "id": "ds-18",
+      "label": "Extérieur heure dorée",
+      "caption": "warm golden hour outdoor portrait, gentle backlight, smiling",
+      "instruction": "Show the same person outdoors during warm golden hour with gentle sunlight along the hair and shoulders and a softly blurred park behind; keep face, identity, and hairstyle identical."
+    },
+    {
+      "id": "ds-19",
+      "label": "Par-dessus l'épaule",
+      "caption": "over-the-shoulder portrait looking back toward camera, soft studio light",
+      "instruction": "Show the same person angled away and looking back over their shoulder toward the camera with a calm natural expression, plain light grey studio backdrop; keep face, identity, and hairstyle identical."
+    },
+    {
+      "id": "ds-20",
+      "label": "Lumière intérieure chaude",
+      "caption": "warm evening indoor lamp lighting portrait, calm relaxed look",
+      "instruction": "Show the same person indoors lit by a soft warm table lamp in the evening, relaxed expression, clean neutral beige wall softly blurred behind; keep face, identity, and hairstyle identical."
+    }
+  ],
+  "scenes": [
+    "sunlit Parisian corner cafe terrace with small bistro tables",
+    "bright minimalist living room with oak floors and linen sofa",
+    "quiet cobblestone European side street lined with warm stone facades",
+    "airy modern home office beside a tall framed window",
+    "leafy botanical garden conservatory with glass roof and ferns",
+    "sunlit coastal boardwalk overlooking calm morning waves",
+    "cozy independent bookshop aisle with floor-to-ceiling timber shelves",
+    "outdoor weekend flower market with buckets of seasonal blooms",
+    "minimalist ceramic studio table with stoneware mugs and soft light",
+    "modern sunlit kitchen with marble countertop and fresh herbs",
+    "quiet public park path dappled with afternoon tree shadows",
+    "warm architectural courtyard with pale limestone arches",
+    "bright contemporary art gallery room with white walls and soft spotlights",
+    "rooftop terrace overlooking muted pastel rooftops at sunset",
+    "scenic train station platform in soft overcast morning light",
+    "quiet lakeside wooden pier framed by pine trees and calm water"
+  ],
+  "tenues": [
+    "cream ribbed knit sweater and tailored beige trousers",
+    "crisp white cotton button-down shirt tucked into straight blue jeans",
+    "tailored navy wool blazer over a simple heather grey t-shirt",
+    "relaxed olive linen shirt with rolled sleeves and canvas tote",
+    "camel trench coat layered over a charcoal fine-knit turtleneck",
+    "soft oatmeal cardigan paired with a pleated midi skirt",
+    "minimalist black cotton crew-neck top and light-wash denim",
+    "pale sage cotton midi dress with understated leather sandals",
+    "classic striped Breton long-sleeve shirt and dark chinos",
+    "warm terracotta linen blazer over a white ribbed tank",
+    "lightweight denim jacket worn over a soft ecru knit dress",
+    "modest matte slate activewear top and fitted dark joggers",
+    "sand-colored cashmere sweater with simple small gold hoop earrings",
+    "soft sky-blue poplin shirt left casually unbuttoned over a white tee",
+    "charcoal tailored coat with a brushed wool scarf loosely draped"
+  ],
+  "eclairages": [
+    "soft diffused morning window light",
+    "warm golden hour sunlight filtering diagonally",
+    "even bright overcast daylight with gentle shadows",
+    "dappled sunlight passing through leafy branches",
+    "soft balanced studio key light with subtle fill",
+    "gentle sunset rim light glowing along the hair",
+    "calm blue hour twilight with warm distant streetlamps",
+    "crisp late-afternoon side lighting creating soft depth",
+    "warm tungsten lamp glow in a cozy evening interior",
+    "airy high-key daylight bouncing off pale plaster walls",
+    "subtle window reflection light across the table surface",
+    "cool morning shade contrasted with warm sunlit backdrop",
+    "soft backlit haze giving gentle atmospheric separation",
+    "natural overhead skylight illuminating the scene evenly",
+    "delicate chiaroscuro side light from a tall doorway"
+  ],
+  "cadrages": [
+    "head-and-shoulders close-up portrait, 85mm lens",
+    "waist-up medium portrait shot on 50mm lens",
+    "medium-wide environmental portrait on 35mm lens",
+    "full-body candid frame showing full outfit and shoes",
+    "three-quarter angle shot slightly off-center, rule of thirds",
+    "eye-level straight-on editorial framing",
+    "gentle high-angle candid shot from slightly above eye level",
+    "subtle low-angle portrait giving quiet architectural scale",
+    "over-the-shoulder perspective with soft foreground depth",
+    "tight intimate face framing focused sharply on the eyes",
+    "wide horizontal lifestyle frame with generous negative space",
+    "vertical 4:5 social-ready portrait composition",
+    "framed cleanly through an open doorway or window",
+    "candid side-profile composition with softly blurred city depth",
+    "shallow depth-of-field bokeh isolating the subject cleanly"
+  ],
+  "expressions": [
+    "calm relaxed neutral gaze",
+    "gentle understated closed-mouth smile",
+    "warm natural open smile reaching the eyes",
+    "candid spontaneous laugh looking slightly away",
+    "thoughtful serene expression gazing out the window",
+    "subtle curious half-smile with head slightly tilted",
+    "composed confident look straight into the lens",
+    "soft peaceful expression with eyes resting briefly down",
+    "bright welcoming grin caught mid-conversation",
+    "quiet attentive listening expression",
+    "playful understated smirk with relaxed eyebrows",
+    "fresh morning calm and rested gaze",
+    "lightly surprised interested look",
+    "warm nostalgic smile in soft golden light",
+    "focused calm concentration while working or reading"
+  ],
+  "carousel_templates": [
+    {
+      "id": "car-cafe",
+      "titre": "Matinée au café minimaliste",
+      "scene": "Adult woman in her late twenties wearing a cream linen shirt and tailored beige trousers in a bright minimalist coffee shop, warm morning light through large windows, candid 35mm photography, natural skin texture",
+      "actions": [
+        "glancing down at a simple printed menu with a soft smile",
+        "cradling a ceramic latte mug with both hands near the window",
+        "laughing candidly while looking slightly off-camera",
+        "jotting quick morning notes inside a small kraft paper notebook",
+        "standing up calmly with her canvas tote bag by the wooden chair"
+      ]
+    },
+    {
+      "id": "car-balade",
+      "titre": "Balade urbaine dorée",
+      "scene": "Adult person in a tailored camel trench coat over a white knit top and straight blue jeans, strolling through a quiet European stone street during golden hour, natural film grain, 35mm candid lens",
+      "actions": [
+        "walking leisurely along the sidewalk looking toward warm facades",
+        "pausing beside an old bookshop window with a subtle smile",
+        "glancing back over the shoulder as afternoon sunlight hits the hair",
+        "holding a paper bouquet wrapped in brown kraft paper",
+        "waiting calmly near a sunlit stone corner"
+      ]
+    },
+    {
+      "id": "car-bureau",
+      "titre": "Session travail lumineuse",
+      "scene": "Adult creator in a heather grey fine-knit sweater seated inside an airy modern studio office with oak desk, indoor plants, and diffused daylight, clean editorial 50mm photography",
+      "actions": [
+        "typing calmly on an open unbranded laptop",
+        "pausing with one hand near the chin in thoughtful focus",
+        "smiling warmly directly at the camera between tasks",
+        "writing a checklist on a clean paper desk pad",
+        "standing by the tall window holding a plain ceramic mug"
+      ]
+    },
+    {
+      "id": "car-cote",
+      "titre": "Fin de journée au bord de mer",
+      "scene": "Adult woman wearing a relaxed sage cotton midi dress and lightweight linen overshirt along a quiet wooden coastal boardwalk at sunset, gentle sea breeze, soft natural film tones",
+      "actions": [
+        "walking slowly along the boardwalk toward the horizon",
+        "leaning comfortably against the wooden railing looking at the sea",
+        "holding a woven straw hat lightly while smiling toward the lens",
+        "turning three-quarters into the warm sunset rim light"
+      ]
+    },
+    {
+      "id": "car-maison",
+      "titre": "Dimanche calme à la maison",
+      "scene": "Adult person in a cozy oatmeal cardigan and soft cotton trousers inside a bright minimalist apartment with linen sofa, indoor greenery, and soft overcast window light, candid 35mm style",
+      "actions": [
+        "pouring hot tea from a ceramic teapot in the sunlit kitchen",
+        "sitting curled comfortably on the sofa with an open hardcover book",
+        "resting near the tall window watching the quiet street below",
+        "smiling softly at the camera while cradling a warm mug"
+      ]
+    },
+    {
+      "id": "car-marche",
+      "titre": "Samedi au marché aux fleurs",
+      "scene": "Adult wearing a striped Breton shirt, light trench coat, and plain canvas tote bag visiting a quiet outdoor weekend flower market, soft overcast daylight, authentic candid photography",
+      "actions": [
+        "examining seasonal fresh stems beside wooden flower buckets",
+        "smelling a small bunch of white flowers with a relaxed smile",
+        "walking away from the stall holding a kraft-wrapped bouquet",
+        "pausing in soft street bokeh looking warmly toward the camera"
+      ]
+    }
+  ],
+  "video_motions": [
+    {
+      "id": "vid-01",
+      "titre": "Sourire lent vers la caméra",
+      "prompt": "The adult person gently turns their head toward the camera and breaks into a warm natural smile, soft breeze subtly moving hair, natural daylight, smooth handheld cinematic movement"
+    },
+    {
+      "id": "vid-02",
+      "titre": "Marche douce en rue pavée",
+      "prompt": "The adult walks calmly along a sunlit cobblestone street toward the camera, coat swaying gently with each step, shallow depth of field, subtle stabilized tracking camera"
+    },
+    {
+      "id": "vid-03",
+      "titre": "Pause tasse au café",
+      "prompt": "Seated at a bright cafe table, the adult lifts a warm ceramic mug gently, soft steam rising faintly, glances outside the window then smiles faintly toward the lens, calm morning light"
+    },
+    {
+      "id": "vid-04",
+      "titre": "Cheveux dans la brise côtière",
+      "prompt": "Standing on a quiet coastal boardwalk during golden hour, gentle ocean breeze moves the hair and linen shirt softly, slow peaceful blink and calm look at the horizon, subtle camera drift"
+    },
+    {
+      "id": "vid-05",
+      "titre": "Tourner une page de livre",
+      "prompt": "Seated comfortably by a sunlit window, the adult quietly turns a page of an open hardcover book, natural dust motes drifting softly in the light, subtle push-in camera shot"
+    },
+    {
+      "id": "vid-06",
+      "titre": "Regard par-dessus l'épaule",
+      "prompt": "Seen initially from a three-quarter rear angle, the adult slowly glances back over the shoulder toward the camera with a gentle calm smile, warm late-afternoon rim light"
+    },
+    {
+      "id": "vid-07",
+      "titre": "Verser le café du matin",
+      "prompt": "Standing in a sunlit minimalist kitchen, the adult slowly pours hot coffee into a stoneware mug, delicate wisps of steam curling upward, calm natural framing, photorealistic video"
+    },
+    {
+      "id": "vid-08",
+      "titre": "Écrire dans un carnet",
+      "prompt": "At a wooden desk near a bright window, the adult smoothly writes a line in a paper notebook, pauses thoughtfully, then looks up lightly toward the camera, soft realistic daylight"
+    },
+    {
+      "id": "vid-09",
+      "titre": "Rire spontané en extérieur",
+      "prompt": "In soft overcast park light, the adult reacts with a brief genuine laugh, shoulders lifting naturally and eyes crinkling softly, authentic candid 35mm video aesthetic"
+    },
+    {
+      "id": "vid-10",
+      "titre": "Ajuster sa veste en marchant",
+      "prompt": "Walking steadily along a bright architectural courtyard, the adult gently adjusts the collar of a wool jacket, natural fabric movement, smooth gentle side-tracking camera"
+    },
+    {
+      "id": "vid-11",
+      "titre": "Respiration calme au lever du jour",
+      "prompt": "Standing beside a tall open balcony window at sunrise, the adult takes a slow calm breath as sheer curtains sway gently behind them, soft warm light, tranquil steady shot"
+    },
+    {
+      "id": "vid-12",
+      "titre": "Travelling avant portrait doux",
+      "prompt": "Slow subtle camera push-in toward the adult standing still against soft blurred city greenery, natural blinking, micro-expressions and gentle sunlight shift across the face"
+    }
+  ]
+}

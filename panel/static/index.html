@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <meta name="description" content="Atelier Persona : panneau de contrôle local et RunPod pour créer des personnages fictifs cohérents avec ComfyUI.">
+  <title>Atelier Persona — Studio ComfyUI</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23ff6f59'/%3E%3Ctext x='50%25' y='54%25' text-anchor='middle' dominant-baseline='middle' font-family='system-ui,sans-serif' font-size='26' font-weight='800' fill='%231a0c09'%3EAP%3C/text%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+  <a href="#main-content" class="skip-link">Aller au contenu principal</a>
+
+  <div class="app-shell">
+    <!-- Barre latérale bureau -->
+    <aside class="sidebar" aria-label="Navigation principale">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">AP</span>
+        <div class="brand-text">
+          <strong>Atelier Persona</strong>
+          <span>Studio open source</span>
+        </div>
+      </div>
+
+      <nav class="nav-groups" id="desktop-nav" aria-label="Modules et pages"></nav>
+
+      <div class="sidebar-footer">
+        <div class="comfy-pill" id="sidebar-status" aria-live="polite">
+          <span class="status-dot" aria-hidden="true"></span>
+          <span id="sidebar-status-text">Vérification…</span>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Tiroir mobile natif -->
+    <dialog class="drawer" id="mobile-drawer" aria-label="Menu de navigation">
+      <div class="drawer-scroller">
+        <nav class="drawer-sheet" aria-label="Modules et pages mobile">
+          <div class="drawer-header">
+            <div class="brand">
+              <span class="brand-mark" aria-hidden="true">AP</span>
+              <div class="brand-text">
+                <strong>Atelier Persona</strong>
+                <span>Studio open source</span>
+              </div>
+            </div>
+            <button type="button" id="drawer-close" class="icon-btn" aria-label="Fermer le menu" autofocus>✕</button>
+          </div>
+          <div class="nav-groups" id="mobile-nav"></div>
+        </nav>
+      </div>
+    </dialog>
+
+    <!-- Zone principale -->
+    <div class="content-column">
+      <header class="topbar">
+        <button type="button" id="drawer-open" class="icon-btn mobile-only" aria-label="Ouvrir le menu" aria-expanded="false" aria-controls="mobile-drawer">☰</button>
+        <div class="topbar-title" id="topbar-title">Accueil</div>
+        <div class="topbar-actions">
+          <button type="button" id="btn-interrupt" class="btn btn-ghost btn-sm" hidden>Arrêter le calcul</button>
+          <button type="button" id="btn-refresh-status" class="btn btn-ghost btn-sm" aria-label="Actualiser le statut">Actualiser</button>
+        </div>
+      </header>
+
+      <!-- Barre de progression des tâches en cours -->
+      <section class="job-strip" id="job-strip" aria-live="polite" hidden>
+        <div class="job-strip-info">
+          <strong id="job-strip-label">Génération en cours…</strong>
+          <span id="job-strip-detail">En attente de ComfyUI</span>
+        </div>
+        <progress id="job-progress" max="100" value="0">0%</progress>
+      </section>
+
+      <main id="main-content" class="main-content" tabindex="-1"></main>
+
+      <footer class="app-footer">
+        <p>Atelier Persona — Projet open source (licence MIT). Usage réservé aux personnages fictifs adultes et consentis. Pensez à signaler les contenus générés par IA sur les réseaux.</p>
+      </footer>
+    </div>
+  </div>
+
+  <!-- Visionneuse média accessible -->
+  <dialog class="lightbox" id="media-lightbox" aria-label="Aperçu du média">
+    <div class="lightbox-card">
+      <div class="lightbox-head">
+        <span id="lightbox-title">Aperçu</span>
+        <button type="button" id="lightbox-close" class="icon-btn" aria-label="Fermer l'aperçu">✕</button>
+      </div>
+      <div class="lightbox-body" id="lightbox-body"></div>
+      <div class="lightbox-foot" id="lightbox-foot"></div>
+    </div>
+  </dialog>
+
+  <div id="toast-region" class="toast-region" aria-live="polite" aria-atomic="true"></div>
+  <div id="form-announcer" class="visually-hidden" aria-live="polite"></div>
+
+  <script type="module" src="/static/app.js"></script>
+</body>
+</html>

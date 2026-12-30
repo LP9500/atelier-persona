@@ -1,0 +1,148 @@
+{
+  "1": {
+    "class_type": "UNETLoader",
+    "inputs": {
+      "unet_name": "flux1-dev-kontext_fp8_scaled.safetensors",
+      "weight_dtype": "default"
+    },
+    "_meta": {
+      "title": "Chargeur de modèle Flux Kontext"
+    }
+  },
+  "2": {
+    "class_type": "DualCLIPLoader",
+    "inputs": {
+      "clip_name1": "clip_l.safetensors",
+      "clip_name2": "t5xxl_fp8_e4m3fn_scaled.safetensors",
+      "type": "flux"
+    },
+    "_meta": {
+      "title": "Chargeur Dual CLIP (Flux)"
+    }
+  },
+  "3": {
+    "class_type": "VAELoader",
+    "inputs": {
+      "vae_name": "ae.safetensors"
+    },
+    "_meta": {
+      "title": "Chargeur VAE (Flux)"
+    }
+  },
+  "4": {
+    "class_type": "LoadImage",
+    "inputs": {
+      "image": "input.png"
+    },
+    "_meta": {
+      "title": "Image d'entrée"
+    }
+  },
+  "5": {
+    "class_type": "FluxKontextImageScale",
+    "inputs": {
+      "image": ["4", 0]
+    },
+    "_meta": {
+      "title": "Mise à l'échelle Kontext"
+    }
+  },
+  "6": {
+    "class_type": "VAEEncode",
+    "inputs": {
+      "pixels": ["5", 0],
+      "vae": ["3", 0]
+    },
+    "_meta": {
+      "title": "Encodage VAE"
+    }
+  },
+  "7": {
+    "class_type": "CLIPTextEncode",
+    "inputs": {
+      "clip": ["2", 0],
+      "text": "Change the outfit to a tailored navy blazer over a white cotton shirt while keeping the face, identity, pose, and lighting identical"
+    },
+    "_meta": {
+      "title": "Instruction d'édition"
+    }
+  },
+  "8": {
+    "class_type": "ReferenceLatent",
+    "inputs": {
+      "conditioning": ["7", 0],
+      "latent": ["6", 0]
+    },
+    "_meta": {
+      "title": "Latent de référence"
+    }
+  },
+  "9": {
+    "class_type": "FluxGuidance",
+    "inputs": {
+      "conditioning": ["8", 0],
+      "guidance": 2.5
+    },
+    "_meta": {
+      "title": "Guidage Flux"
+    }
+  },
+  "10": {
+    "class_type": "ConditioningZeroOut",
+    "inputs": {
+      "conditioning": ["7", 0]
+    },
+    "_meta": {
+      "title": "Conditionnement négatif nul"
+    }
+  },
+  "14": {
+    "class_type": "LoraLoaderModelOnly",
+    "inputs": {
+      "model": ["1", 0],
+      "lora_name": "persona.safetensors",
+      "strength_model": 1.0
+    },
+    "_meta": {
+      "title": "LoRA personnage (optionnel)"
+    }
+  },
+  "11": {
+    "class_type": "KSampler",
+    "inputs": {
+      "model": ["14", 0],
+      "seed": 0,
+      "steps": 20,
+      "cfg": 1.0,
+      "sampler_name": "euler",
+      "scheduler": "simple",
+      "positive": ["9", 0],
+      "negative": ["10", 0],
+      "latent_image": ["6", 0],
+      "denoise": 1.0
+    },
+    "_meta": {
+      "title": "Échantillonneur KSampler"
+    }
+  },
+  "12": {
+    "class_type": "VAEDecode",
+    "inputs": {
+      "samples": ["11", 0],
+      "vae": ["3", 0]
+    },
+    "_meta": {
+      "title": "Décodage VAE"
+    }
+  },
+  "13": {
+    "class_type": "SaveImage",
+    "inputs": {
+      "images": ["12", 0],
+      "filename_prefix": "atelier/edit"
+    },
+    "_meta": {
+      "title": "Enregistrer l'image éditée"
+    }
+  }
+}

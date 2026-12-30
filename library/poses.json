@@ -1,0 +1,354 @@
+[
+  {
+    "id": "debout-01",
+    "categorie": "debout",
+    "titre": "Appui léger contre un mur",
+    "description": "Adulte debout, épaule posée contre un mur clair, regard détendu vers l'objectif.",
+    "fragment_prompt": "standing casually with one shoulder resting lightly against a textured plaster wall, hands relaxed, soft natural smile toward the camera",
+    "tags": ["debout", "mur", "naturel", "portrait"]
+  },
+  {
+    "id": "debout-02",
+    "categorie": "debout",
+    "titre": "Mains dans les poches",
+    "description": "Posture droite et décontractée, poids sur une jambe, mains glissées dans les poches.",
+    "fragment_prompt": "full body standing pose, weight shifted onto one leg, hands tucked loosely into trouser pockets, calm confident expression",
+    "tags": ["debout", "plein pied", "décontracté"]
+  },
+  {
+    "id": "debout-03",
+    "categorie": "debout",
+    "titre": "Regard par-dessus l'épaule",
+    "description": "Corps de trois quarts dos, tête tournée vers l'appareil photo.",
+    "fragment_prompt": "standing turned three-quarters away from the camera, glancing back over the shoulder with a gentle smile, natural posture",
+    "tags": ["debout", "trois-quarts", "épaule"]
+  },
+  {
+    "id": "debout-04",
+    "categorie": "debout",
+    "titre": "Bras croisés détendus",
+    "description": "Plan américain, bras légèrement croisés, posture ouverte et chaleureuse.",
+    "fragment_prompt": "medium shot standing with arms lightly folded, shoulders relaxed, warm approachable smile, natural daylight",
+    "tags": ["debout", "bras croisés", "confiant"]
+  },
+  {
+    "id": "assis-01",
+    "categorie": "assis",
+    "titre": "Terrasse de café",
+    "description": "Assis à une petite table ronde, tasse en céramique posée devant soi.",
+    "fragment_prompt": "seated comfortably at a small round cafe table, resting one forearm near a ceramic cup, looking slightly toward the camera with a relaxed expression",
+    "tags": ["assis", "café", "terrasse"]
+  },
+  {
+    "id": "assis-02",
+    "categorie": "assis",
+    "titre": "Banc de parc ombragé",
+    "description": "Assis sur un banc en bois, jambes décroisées, lumière filtrée par les arbres.",
+    "fragment_prompt": "sitting on a weathered wooden park bench beneath leafy trees, posture slightly angled, hands resting on lap, calm smile",
+    "tags": ["assis", "parc", "extérieur"]
+  },
+  {
+    "id": "assis-03",
+    "categorie": "assis",
+    "titre": "Marches en pierre",
+    "description": "Assis sur un escalier urbain, coudes posés sur les genoux, allure spontanée.",
+    "fragment_prompt": "sitting casually on sunlit stone steps, elbows resting gently on knees, candid natural expression looking across the frame",
+    "tags": ["assis", "escalier", "ville"]
+  },
+  {
+    "id": "assis-04",
+    "categorie": "assis",
+    "titre": "Fauteuil près de la fenêtre",
+    "description": "Installé dans un fauteuil en tissu près d'une grande baie vitrée.",
+    "fragment_prompt": "curled comfortably in a soft armchair next to a tall window, dappled morning light across the face, serene expression",
+    "tags": ["assis", "intérieur", "fenêtre"]
+  },
+  {
+    "id": "marche-01",
+    "categorie": "marche",
+    "titre": "Traversée de rue lumineuse",
+    "description": "Sujet en plein pas dans une rue piétonne, léger flou d'arrière-plan.",
+    "fragment_prompt": "caught mid-stride walking along a sunny cobblestone pedestrian street, arms swinging naturally, candid street photography motion",
+    "tags": ["marche", "rue", "mouvement"]
+  },
+  {
+    "id": "marche-02",
+    "categorie": "marche",
+    "titre": "Pas vers l'objectif",
+    "description": "Marche de face à rythme lent, manteau ou chemise légèrement en mouvement.",
+    "fragment_prompt": "walking steadily toward the camera with natural stride, light fabric swaying softly in motion, bright natural smile",
+    "tags": ["marche", "face", "dynamique"]
+  },
+  {
+    "id": "marche-03",
+    "categorie": "marche",
+    "titre": "Flânerie de profil",
+    "description": "Déplacement latéral devant une façade de boutique ou un jardin.",
+    "fragment_prompt": "side profile view walking leisurely past sunlit building facades, relaxed posture, looking straight ahead with soft expression",
+    "tags": ["marche", "profil", "ville"]
+  },
+  {
+    "id": "marche-04",
+    "categorie": "marche",
+    "titre": "Montée d'escalier en extérieur",
+    "description": "Sujet montant quelques marches tout en tournant le regard vers la caméra.",
+    "fragment_prompt": "ascending a wide stone outdoor staircase, turning head slightly toward the camera mid-step, crisp daylight",
+    "tags": ["marche", "escalier", "mouvement"]
+  },
+  {
+    "id": "selfie-01",
+    "categorie": "selfie",
+    "titre": "Selfie miroir en intérieur",
+    "description": "Photo prise devant un grand miroir minimaliste, téléphone tenu à hauteur d'épaule.",
+    "fragment_prompt": "casual mirror selfie holding a minimalist smartphone at chest height in a tidy bright bedroom, relaxed neutral smile, natural window light",
+    "tags": ["selfie", "miroir", "intérieur"]
+  },
+  {
+    "id": "selfie-02",
+    "categorie": "selfie",
+    "titre": "Selfie bras tendu en plein air",
+    "description": "Cadrage rapproché à hauteur des yeux, ciel clair et arrière-plan urbain flouté.",
+    "fragment_prompt": "handheld outdoor selfie taken slightly above eye level, soft sunlit sky and blurred trees in background, genuine friendly smile, natural phone camera look",
+    "tags": ["selfie", "extérieur", "naturel"]
+  },
+  {
+    "id": "selfie-03",
+    "categorie": "selfie",
+    "titre": "Selfie matinal au café",
+    "description": "Selfie discret attablé près d'une fenêtre avec une boisson chaude.",
+    "fragment_prompt": "candid cafe selfie seated by a window, holding a phone slightly off-center, ceramic latte resting on the table below, warm morning tone",
+    "tags": ["selfie", "café", "matin"]
+  },
+  {
+    "id": "selfie-04",
+    "categorie": "selfie",
+    "titre": "Selfie lumière dorée",
+    "description": "Cadrage serré en fin de journée, reflets chauds sur les cheveux.",
+    "fragment_prompt": "close-up golden hour selfie outdoors, warm sunset rim light touching the hair, relaxed half-smile, authentic smartphone depth of field",
+    "tags": ["selfie", "lumière dorée", "soir"]
+  },
+  {
+    "id": "portrait-01",
+    "categorie": "portrait",
+    "titre": "Gros plan face studio",
+    "description": "Tête et épaules de face, lumière douce et uniforme, expression calme.",
+    "fragment_prompt": "head-and-shoulders studio portrait facing straight ahead, soft diffused key light, relaxed neutral expression, sharp focus on the eyes",
+    "tags": ["portrait", "studio", "face"]
+  },
+  {
+    "id": "portrait-02",
+    "categorie": "portrait",
+    "titre": "Trois-quarts doux",
+    "description": "Visage tourné à 35 degrés, yeux tournés vers l'objectif.",
+    "fragment_prompt": "classic three-quarter portrait with head turned gently, eyes engaging the camera directly, subtle warm smile, shallow depth of field",
+    "tags": ["portrait", "trois-quarts", "éditorial"]
+  },
+  {
+    "id": "portrait-03",
+    "categorie": "portrait",
+    "titre": "Profil lumineux",
+    "description": "Vue de profil mettant en valeur la ligne du visage en contre-jour doux.",
+    "fragment_prompt": "clean side profile portrait framed near a sunlit window, delicate rim lighting along the forehead and jaw, contemplative calm mood",
+    "tags": ["portrait", "profil", "contre-jour"]
+  },
+  {
+    "id": "portrait-04",
+    "categorie": "portrait",
+    "titre": "Rire spontané serré",
+    "description": "Portrait rapproché capturant un rire franc, légère inclinaison de la tête.",
+    "fragment_prompt": "tight candid portrait capturing a genuine natural laugh, eyes crinkling slightly, head tilted back a touch, authentic skin texture",
+    "tags": ["portrait", "rire", "spontané"]
+  },
+  {
+    "id": "lifestyle-01",
+    "categorie": "lifestyle",
+    "titre": "Lecture dans le salon",
+    "description": "Assis sur un canapé clair avec un livre ouvert entre les mains.",
+    "fragment_prompt": "relaxed on a linen sofa reading an open hardcover book, natural daylight coming from the side, cozy home atmosphere",
+    "tags": ["lifestyle", "lecture", "maison"]
+  },
+  {
+    "id": "lifestyle-02",
+    "categorie": "lifestyle",
+    "titre": "Préparation du café",
+    "description": "Debout dans une cuisine lumineuse en train de verser du café dans une tasse.",
+    "fragment_prompt": "standing in a sunlit minimalist kitchen pouring hot coffee from a kettle into a stoneware mug, calm morning routine, candid angle",
+    "tags": ["lifestyle", "cuisine", "matin"]
+  },
+  {
+    "id": "lifestyle-03",
+    "categorie": "lifestyle",
+    "titre": "Marché aux fleurs",
+    "description": "Tenant un petit bouquet enveloppé de papier kraft en extérieur.",
+    "fragment_prompt": "walking past an outdoor flower stall holding a fresh bouquet wrapped in brown kraft paper, cheerful authentic smile, soft overcast light",
+    "tags": ["lifestyle", "fleurs", "extérieur"]
+  },
+  {
+    "id": "lifestyle-04",
+    "categorie": "lifestyle",
+    "titre": "Carnet et stylo à la main",
+    "description": "Penché légèrement au-dessus d'un carnet ouvert dans un endroit calme.",
+    "fragment_prompt": "leaning slightly over an open paper journal with a fountain pen in hand, focused relaxed gaze downward, soft natural window lighting",
+    "tags": ["lifestyle", "écriture", "calme"]
+  },
+  {
+    "id": "lifestyle-05",
+    "categorie": "lifestyle",
+    "titre": "Sortie de librairie",
+    "description": "Un tote bag en toile sur l'épaule devant une vitrine en bois.",
+    "fragment_prompt": "standing outside a cozy wooden bookshop facade with a plain canvas tote bag over the shoulder, holding two books against the chest",
+    "tags": ["lifestyle", "librairie", "ville"]
+  },
+  {
+    "id": "sport-01",
+    "categorie": "sport",
+    "titre": "Étirement après footing",
+    "description": "Adulte en tenue de course sobre, étirement des épaules dans un parc.",
+    "fragment_prompt": "adult wearing modest athletic wear gently stretching arms overhead in a quiet morning park, fresh outdoor daylight, natural energy",
+    "tags": ["sport", "parc", "course"]
+  },
+  {
+    "id": "sport-02",
+    "categorie": "sport",
+    "titre": "Pause gourde sur un sentier",
+    "description": "Debout sur un chemin de forêt, tenant une gourde réutilisable.",
+    "fragment_prompt": "standing on a sunlit tree-lined trail during a light jog, holding a matte reusable water bottle, calm confident smile",
+    "tags": ["sport", "nature", "randonnée"]
+  },
+  {
+    "id": "sport-03",
+    "categorie": "sport",
+    "titre": "Yoga doux en studio lumineux",
+    "description": "Posture assise de respiration sur un tapis sobre, lumière naturelle.",
+    "fragment_prompt": "seated cross-legged on a neutral cork yoga mat inside a sunlit minimalist studio, hands resting on knees with relaxed straight spine",
+    "tags": ["sport", "yoga", "studio"]
+  },
+  {
+    "id": "sport-04",
+    "categorie": "sport",
+    "titre": "Marche rapide sur les quais",
+    "description": "Écouteurs discrets, allure dynamique le long d'une rivière au petit matin.",
+    "fragment_prompt": "brisk morning walk along a wide riverside promenade in casual sportswear, wind lightly moving hair, crisp early sunlight",
+    "tags": ["sport", "quais", "matin"]
+  },
+  {
+    "id": "cafe-ville-01",
+    "categorie": "café/ville",
+    "titre": "Regard par la vitrine d'un café",
+    "description": "Photographié de l'extérieur à travers une vitre légèrement réfléchissante.",
+    "fragment_prompt": "photographed gently through a sunlit cafe window with faint street reflections, seated with a warm cup, pensive natural smile",
+    "tags": ["café/ville", "vitrine", "candid"]
+  },
+  {
+    "id": "cafe-ville-02",
+    "categorie": "café/ville",
+    "titre": "Pause sur une place pavée",
+    "description": "Debout près d'une balustrade en fer forgé, architecture ancienne derrière.",
+    "fragment_prompt": "standing beside a wrought iron railing overlooking a quiet European square, gentle breeze, warm late afternoon light",
+    "tags": ["café/ville", "place", "architecture"]
+  },
+  {
+    "id": "cafe-ville-03",
+    "categorie": "café/ville",
+    "titre": "Tasse levée vers la fenêtre",
+    "description": "Plan poitrine tenant une tasse de thé ou de café des deux mains.",
+    "fragment_prompt": "medium close-up cradling a ceramic mug with both hands near the chin, looking gently out of frame toward bright window light",
+    "tags": ["café/ville", "tasse", "chaleureux"]
+  },
+  {
+    "id": "cafe-ville-04",
+    "categorie": "café/ville",
+    "titre": "Attente au passage piéton",
+    "description": "Sac bandoulière discret, posture droite au milieu d'un décor urbain doux.",
+    "fragment_prompt": "standing calmly at a quiet city crosswalk with a plain leather crossbody bag, soft afternoon shadows, natural street portrait",
+    "tags": ["café/ville", "rue", "quotidien"]
+  },
+  {
+    "id": "plage-habillee-01",
+    "categorie": "plage habillée",
+    "titre": "Promenade pieds nus en lin",
+    "description": "Chemise en lin ample et pantalon fluide retroussé, marchant le long de l'eau.",
+    "fragment_prompt": "walking barefoot along wet sand in a relaxed linen shirt and rolled-up cotton trousers, gentle ocean breeze, late afternoon sunlight",
+    "tags": ["plage habillée", "lin", "mer"]
+  },
+  {
+    "id": "plage-habillee-02",
+    "categorie": "plage habillée",
+    "titre": "Assis sur un rocher côtier",
+    "description": "Pull léger en maille et jean clair, regard posé vers l'horizon marin.",
+    "fragment_prompt": "seated on a smooth coastal rock wearing a lightweight knit sweater and light-wash jeans, gazing peacefully out toward the sea",
+    "tags": ["plage habillée", "côte", "maille"]
+  },
+  {
+    "id": "plage-habillee-03",
+    "categorie": "plage habillée",
+    "titre": "Robe midi face à la brise",
+    "description": "Robe d'été sobre et chapeau de paille tenu à la main sur un sentier côtier.",
+    "fragment_prompt": "standing on a grassy coastal path in a modest flowing cotton midi dress, holding a woven straw hat loosely at the side, warm golden sunset",
+    "tags": ["plage habillée", "robe", "coucher de soleil"]
+  },
+  {
+    "id": "plage-habillee-04",
+    "categorie": "plage habillée",
+    "titre": "Regard depuis un ponton en bois",
+    "description": "Accoudé tranquillement à une rambarde en bois au bord de l'eau.",
+    "fragment_prompt": "leaning gently against a wooden boardwalk railing overlooking calm blue water, wearing a casual striped cotton top, soft coastal light",
+    "tags": ["plage habillée", "ponton", "détendu"]
+  },
+  {
+    "id": "bureau-01",
+    "categorie": "bureau",
+    "titre": "Face à l'ordinateur portable",
+    "description": "Assis à un bureau en bois clair, mains sur le clavier, regard levé avec un sourire.",
+    "fragment_prompt": "seated at a tidy light-wood desk with an open unbranded laptop, pausing to look up toward the camera with a calm professional smile",
+    "tags": ["bureau", "travail", "lumineux"]
+  },
+  {
+    "id": "bureau-02",
+    "categorie": "bureau",
+    "titre": "Réunion créative debout",
+    "description": "Debout près d'un tableau blanc, tenant un bloc-notes avec naturel.",
+    "fragment_prompt": "standing next to a bright meeting room whiteboard holding a simple paper notepad, relaxed posture, approachable confident expression",
+    "tags": ["bureau", "studio", "professionnel"]
+  },
+  {
+    "id": "bureau-03",
+    "categorie": "bureau",
+    "titre": "Pause café près de la bibliothèque",
+    "description": "Adossé légèrement à une étagère de livres, mug uni à la main.",
+    "fragment_prompt": "leaning casually against a minimalist wooden bookshelf in a modern home office, holding a plain ceramic mug, warm ambient light",
+    "tags": ["bureau", "télétravail", "pause"]
+  },
+  {
+    "id": "bureau-04",
+    "categorie": "bureau",
+    "titre": "Prise de notes concentrée",
+    "description": "Trois-quarts profil à une table de coworking baignée de lumière.",
+    "fragment_prompt": "three-quarter profile seated at a bright coworking desk, jotting notes in a notebook with natural concentration, soft background bokeh",
+    "tags": ["bureau", "coworking", "concentration"]
+  },
+  {
+    "id": "debout-05",
+    "categorie": "debout",
+    "titre": "Ajustement du col de veste",
+    "description": "Geste naturel en train d'ajuster sa veste, attitude spontanée.",
+    "fragment_prompt": "standing outdoors casually adjusting the lapel of a structured wool jacket, looking slightly off-camera with a composed expression",
+    "tags": ["debout", "geste", "mode"]
+  },
+  {
+    "id": "portrait-05",
+    "categorie": "portrait",
+    "titre": "Main effleurant la joue",
+    "description": "Portrait doux avec un appui léger de la main, expression sereine.",
+    "fragment_prompt": "intimate editorial portrait with fingers resting lightly near the cheek, soft natural window light, calm attentive gaze",
+    "tags": ["portrait", "main", "doux"]
+  },
+  {
+    "id": "lifestyle-06",
+    "categorie": "lifestyle",
+    "titre": "Cuisiner des produits frais",
+    "description": "Debout devant un plan de travail lumineux avec des herbes et légumes frais.",
+    "fragment_prompt": "standing at a bright kitchen counter preparing fresh vegetables and herbs in a ceramic bowl, warm authentic lifestyle atmosphere",
+    "tags": ["lifestyle", "cuisine", "naturel"]
+  }
+]
