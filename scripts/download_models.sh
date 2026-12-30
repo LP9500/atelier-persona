@@ -70,15 +70,19 @@ download_file() {
   echo "[Téléchargement] ${filename} <- ${repo}"
   if command -v wget >/dev/null 2>&1; then
     if [[ -n "${HF_TOKEN:-}" ]]; then
-      wget -c --header="Authorization: Bearer ${HF_TOKEN}" -O "$dest" "$url"
+      wget -nv -c --header="Authorization: Bearer ${HF_TOKEN}" -O "$dest" "$url"
     else
-      wget -c -O "$dest" "$url"
+      wget -nv -c -O "$dest" "$url"
     fi
   elif command -v curl >/dev/null 2>&1; then
+    local curl_resume=()
+    if [[ -f "$dest" ]]; then
+      curl_resume=(-C -)
+    fi
     if [[ -n "${HF_TOKEN:-}" ]]; then
-      curl -fL -C - -H "Authorization: Bearer ${HF_TOKEN}" -o "$dest" "$url"
+      curl -fL --retry 3 "${curl_resume[@]}" -H "Authorization: Bearer ${HF_TOKEN}" -o "$dest" "$url"
     else
-      curl -fL -C - -o "$dest" "$url"
+      curl -fL --retry 3 "${curl_resume[@]}" -o "$dest" "$url"
     fi
   else
     echo "Erreur : installez wget ou curl." >&2
