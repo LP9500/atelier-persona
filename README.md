@@ -21,15 +21,22 @@ Propulsé exclusivement par des nœuds natifs ComfyUI (zéro custom node à comp
 
 Ouvrez ensuite `http://127.0.0.1:8080`. Pour Windows, voir [docs/02-installation-windows-nvidia.md](./docs/02-installation-windows-nvidia.md).
 
-### Option B — Cloud (RunPod)
+### Option B — Cloud (RunPod — Template 1-clic)
 
-Sur un pod RunPod PyTorch avec ports `8080` (et `8188` optionnel) exposés :
+Un **template RunPod prêt à l'emploi** est fourni via [`Dockerfile`](./Dockerfile) et publié automatiquement sur `ghcr.io/lp9500/atelier-persona:latest` :
+- **Container Image** : `ghcr.io/lp9500/atelier-persona:latest`
+- **Ports HTTP** : `8080,8188`
+- **Variables** : `PANEL_PASSWORD="votre-mot-de-passe"` et `PROFILES="image edit"`
+
+Ou depuis un pod RunPod PyTorch standard :
 
 ```bash
-PANEL_PASSWORD="votre-mot-de-passe-solide" ./scripts/runpod_setup.sh image edit video motion
+git clone https://github.com/LP9500/atelier-persona.git /opt/atelier-persona
+cd /opt/atelier-persona
+PANEL_PASSWORD="votre-mot-de-passe-solide" ./scripts/runpod_setup.sh image edit
 ```
 
-Pensez à **arrêter le pod** dès que vous avez terminé pour ne pas être facturé inutilement.
+Suivez le guide complet pas à pas : [03. Installation et Template RunPod](./docs/03-installation-runpod.md). Pensez à **arrêter le pod** dès que vous avez terminé.
 
 ## Modules & tutoriels associés
 

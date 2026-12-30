@@ -1,0 +1,16 @@
+.git
+.github
+.venv
+__pycache__
+*.pyc
+.pytest_cache
+*.log
+ComfyUI
+ai-toolkit
+.env
+*.safetensors
+*.ckpt
+*.pt
+*.zip
+tmp
+.DS_Store
