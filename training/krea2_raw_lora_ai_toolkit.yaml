@@ -43,7 +43,7 @@ config:
         arch: "krea2"
         quantize: true
         quantize_te: true
-        low_vram: true
+        low_vram: false
       sample:
         sampler: flowmatch
         sample_every: 250

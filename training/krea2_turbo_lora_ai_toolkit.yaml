@@ -44,7 +44,7 @@ config:
         assistant_lora_path: "ostris/krea2_turbo_training_adapter/krea2_turbo_training_adapter_v1.safetensors"
         quantize: true
         quantize_te: true
-        low_vram: true
+        low_vram: false
       sample:
         sampler: flowmatch
         sample_every: 250
