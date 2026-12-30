@@ -30,7 +30,9 @@ const sidebarStatusTextEl = document.getElementById('sidebar-status-text');
 const jobStripEl = document.getElementById('job-strip');
 const jobStripLabelEl = document.getElementById('job-strip-label');
 const jobStripDetailEl = document.getElementById('job-strip-detail');
+const jobStripPercentEl = document.getElementById('job-strip-percent');
 const jobProgressEl = document.getElementById('job-progress');
+const jobProgressFillEl = document.getElementById('job-progress-fill');
 const btnInterrupt = document.getElementById('btn-interrupt');
 const btnRefreshStatus = document.getElementById('btn-refresh-status');
 const toastRegion = document.getElementById('toast-region');
@@ -309,72 +311,139 @@ function renderAllNavs() {
   renderNavInto(document.getElementById('mobile-nav'), true);
 }
 
-/* Suivi de file d'attente / progression */
+/* Suivi de file d'attente / progression temps réel */
+function setJobProgress(pct) {
+  const clamped = Math.max(0, Math.min(100, Math.round(Number(pct) || 0)));
+  if (jobProgressEl) jobProgressEl.setAttribute('aria-valuenow', String(clamped));
+  if (jobProgressFillEl) jobProgressFillEl.style.width = `${clamped}%`;
+  if (jobStripPercentEl) jobStripPercentEl.textContent = `${clamped} %`;
+}
+
+function formatElapsed(sec) {
+  const s = Math.max(0, Math.floor(Number(sec) || 0));
+  if (s < 60) return `${s} s`;
+  const m = Math.floor(s / 60);
+  const rem = s % 60;
+  return `${m} min ${String(rem).padStart(2, '0')} s`;
+}
+
 function startJobPolling(promptIds, moduleLabel) {
   if (state.pollTimer) clearInterval(state.pollTimer);
   state.activeJobIds = [...promptIds];
+  const startedAtMs = Date.now();
+  let inFlight = false;
+
   jobStripEl.hidden = false;
   btnInterrupt.hidden = false;
-  jobStripLabelEl.textContent = `${moduleLabel} — 0 / ${promptIds.length}`;
+  jobStripLabelEl.textContent = promptIds.length > 1 ? `${moduleLabel} — 0 / ${promptIds.length}` : moduleLabel;
   jobStripDetailEl.textContent = 'Envoi vers ComfyUI…';
-  jobProgressEl.value = 5;
+  setJobProgress(0);
 
   const tick = async () => {
-    let doneCount = 0;
-    let errorCount = 0;
-    let runningCount = 0;
-    const collected = [];
-    const collectedTexts = [];
+    if (inFlight) return;
+    inFlight = true;
+    try {
+      let doneCount = 0;
+      let errorCount = 0;
+      let runningCount = 0;
+      let progressSum = 0;
+      let activeProgress = null;
+      const collected = [];
+      const collectedTexts = [];
 
-    for (const pid of state.activeJobIds) {
-      try {
-        const res = await apiJson(`/api/jobs/${encodeURIComponent(pid)}`);
-        if (res.status === 'done') {
-          doneCount += 1;
-          collected.push(...(res.outputs || []));
-          collectedTexts.push(...(res.texts || []));
-        } else if (res.status === 'error') {
-          errorCount += 1;
-        } else if (res.status === 'running') {
-          runningCount += 1;
+      for (const pid of state.activeJobIds) {
+        try {
+          const res = await apiJson(`/api/jobs/${encodeURIComponent(pid)}`);
+          const prog = res.progress || null;
+          if (res.status === 'done') {
+            doneCount += 1;
+            progressSum += 1;
+            collected.push(...(res.outputs || []));
+            collectedTexts.push(...(res.texts || []));
+          } else if (res.status === 'error') {
+            errorCount += 1;
+            progressSum += 1;
+          } else if (res.status === 'running') {
+            runningCount += 1;
+            const jobPct = prog && typeof prog.percent === 'number' ? prog.percent : 5;
+            progressSum += Math.max(0, Math.min(99, jobPct)) / 100;
+            if (!activeProgress) {
+              activeProgress = {
+                percent: jobPct,
+                step: prog?.step || 0,
+                max_steps: prog?.max_steps || 0,
+                node_label: prog?.node_label || 'Démarrage GPU',
+                elapsed_sec: prog?.elapsed_sec || 0,
+              };
+            }
+          }
+        } catch {
+          // Ignorer un échec temporaire de sondage
         }
-      } catch {
-        // Ignorer un échec temporaire de sondage
       }
-    }
 
-    const total = state.activeJobIds.length || 1;
-    const pct = Math.max(8, Math.round(((doneCount + errorCount) / total) * 100));
-    jobProgressEl.value = pct;
-    jobStripLabelEl.textContent = `${moduleLabel} — ${doneCount} / ${total} terminé${doneCount > 1 ? 's' : ''}`;
-    jobStripDetailEl.textContent =
-      errorCount > 0
-        ? `${errorCount} erreur(s) signalée(s)`
-        : runningCount > 0
-          ? 'Calcul GPU / serveur en cours…'
-          : 'En file d’attente…';
+      const total = state.activeJobIds.length || 1;
+      const finished = doneCount + errorCount >= total;
+      const pct = finished ? 100 : Math.min(99, Math.max(0, Math.round((progressSum / total) * 100)));
+      const localElapsed = Math.floor((Date.now() - startedAtMs) / 1000);
+      const elapsedSec = activeProgress && activeProgress.elapsed_sec > 0 ? activeProgress.elapsed_sec : localElapsed;
 
-    if (doneCount + errorCount >= total) {
-      clearInterval(state.pollTimer);
-      state.pollTimer = null;
-      btnInterrupt.hidden = true;
-      state.lastOutputs = collected;
-      state.lastTexts = collectedTexts;
-      jobProgressEl.value = 100;
-      if (errorCount > 0) {
-        showToast(`${errorCount} tâche(s) en erreur.`, 'err');
-      } else if (collectedTexts.length && !collected.length) {
-        showToast(`${collectedTexts.length} prompt(s) généré(s) !`, 'ok');
+      setJobProgress(pct);
+      jobStripLabelEl.textContent =
+        total > 1 ? `${moduleLabel} — ${doneCount} / ${total}` : moduleLabel;
+
+      if (finished) {
+        jobStripDetailEl.textContent =
+          errorCount > 0
+            ? `${errorCount} erreur(s) signalée(s) • ${formatElapsed(elapsedSec)}`
+            : `Terminé en ${formatElapsed(elapsedSec)}`;
+      } else if (errorCount > 0 && runningCount === 0) {
+        jobStripDetailEl.textContent = `${errorCount} erreur(s) signalée(s)`;
+      } else if (activeProgress) {
+        const parts = [];
+        if (total > 1) {
+          parts.push(`En cours : ${activeProgress.node_label}`);
+        } else {
+          parts.push(activeProgress.node_label);
+        }
+        if (activeProgress.max_steps > 0) {
+          parts.push(`Étape ${activeProgress.step} / ${activeProgress.max_steps}`);
+        }
+        if (total > 1) {
+          parts[parts.length - 1] += ` (${Math.round(activeProgress.percent)} %)`;
+        }
+        parts.push(formatElapsed(elapsedSec));
+        jobStripDetailEl.textContent = parts.join(' • ');
+      } else if (runningCount > 0) {
+        jobStripDetailEl.textContent = `Calcul GPU en cours… • ${formatElapsed(elapsedSec)}`;
       } else {
-        showToast(`${doneCount} média(s) généré(s) ! Consultez la Galerie.`, 'ok');
+        jobStripDetailEl.textContent = `En file d’attente… • ${formatElapsed(elapsedSec)}`;
       }
-      const previewBox = document.getElementById('module-live-results');
-      if (previewBox) renderInlineOutputs(previewBox, collected, collectedTexts);
+
+      if (finished) {
+        clearInterval(state.pollTimer);
+        state.pollTimer = null;
+        btnInterrupt.hidden = true;
+        state.lastOutputs = collected;
+        state.lastTexts = collectedTexts;
+        setJobProgress(100);
+        if (errorCount > 0) {
+          showToast(`${errorCount} tâche(s) en erreur.`, 'err');
+        } else if (collectedTexts.length && !collected.length) {
+          showToast(`${collectedTexts.length} prompt(s) généré(s) !`, 'ok');
+        } else {
+          showToast(`${doneCount} média(s) généré(s) ! Consultez la Galerie.`, 'ok');
+        }
+        const previewBox = document.getElementById('module-live-results');
+        if (previewBox) renderInlineOutputs(previewBox, collected, collectedTexts);
+      }
+    } finally {
+      inFlight = false;
     }
   };
 
   tick();
-  state.pollTimer = setInterval(tick, 1500);
+  state.pollTimer = setInterval(tick, 500);
 }
 
 function renderInlineOutputs(container, outputs, texts = []) {

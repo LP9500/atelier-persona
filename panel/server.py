@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import asyncio
 import base64
 import io
+import json
 import os
 import re
 import secrets
@@ -11,6 +13,7 @@ import shutil
 import subprocess
 import sys
 import threading
+import time
 import uuid
 import zipfile
 from pathlib import Path
@@ -23,6 +26,11 @@ from fastapi.responses import FileResponse, HTMLResponse, PlainTextResponse, Res
 from fastapi.security import HTTPBasic, HTTPBasicCredentials
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
+
+try:
+    import websockets
+except ImportError:  # pragma: no cover - optional fallback when running without websockets
+    websockets = None  # type: ignore[assignment]
 
 from workflow_engine import (
     ROOT_DIR,
@@ -261,6 +269,353 @@ async def api_upload(file: UploadFile = File(...)) -> dict[str, Any]:
     }
 
 
+PANEL_CLIENT_ID = f"atelier-panel-{uuid.uuid4().hex[:10]}"
+_MAX_JOB_PROGRESS = 200
+_JOB_PROGRESS: dict[str, dict[str, Any]] = {}
+_ACTIVE_PROMPT_ID: str | None = None
+_WS_TASK: asyncio.Task[Any] | None = None
+_WS_URL_ACTIVE: str = ""
+
+_NODE_PHASE_LABELS: dict[str, tuple[str, str]] = {
+    "UNETLoader": ("loading", "Chargement du modèle"),
+    "CheckpointLoaderSimple": ("loading", "Chargement du modèle"),
+    "LoraLoaderModelOnly": ("loading", "Chargement du modèle"),
+    "LoraLoader": ("loading", "Chargement du modèle"),
+    "CLIPLoader": ("loading", "Chargement encodeur / VAE"),
+    "DualCLIPLoader": ("loading", "Chargement encodeur / VAE"),
+    "VAELoader": ("loading", "Chargement encodeur / VAE"),
+    "LoadImage": ("loading", "Préparation média"),
+    "LoadVideo": ("loading", "Préparation média"),
+    "Canny": ("loading", "Préparation média"),
+    "CLIPTextEncode": ("encoding", "Analyse du prompt"),
+    "TextEncodeQwenImageEditPlus": ("encoding", "Analyse du prompt"),
+    "TextGenerate": ("encoding", "Analyse du prompt"),
+    "TextGenerateV2": ("encoding", "Analyse du prompt"),
+    "KSampler": ("sampling", "Génération GPU"),
+    "KSamplerAdvanced": ("sampling", "Génération GPU"),
+    "SamplerCustom": ("sampling", "Génération GPU"),
+    "SamplerCustomAdvanced": ("sampling", "Génération GPU"),
+    "VAEDecode": ("decoding", "Décodage image (VAE)"),
+    "VAEEncode": ("decoding", "Décodage image (VAE)"),
+    "SaveImage": ("saving", "Finalisation"),
+    "SaveVideo": ("saving", "Finalisation"),
+    "CreateVideo": ("saving", "Finalisation"),
+    "PreviewAny": ("saving", "Finalisation"),
+}
+
+
+def _human_node_label(class_type: str) -> tuple[str, str]:
+    if class_type in _NODE_PHASE_LABELS:
+        return _NODE_PHASE_LABELS[class_type]
+    if "Sampler" in class_type:
+        return ("sampling", "Génération GPU")
+    return ("running", class_type or "Calcul GPU")
+
+
+def _register_job_progress(prompt_id: str, workflow: dict[str, Any]) -> None:
+    node_types: dict[str, str] = {}
+    sampler_nodes: list[str] = []
+    for nid, node in workflow.items():
+        if not isinstance(node, dict):
+            continue
+        snid = str(nid)
+        ctype = str(node.get("class_type", ""))
+        node_types[snid] = ctype
+        if "Sampler" in ctype:
+            sampler_nodes.append(snid)
+
+    now = time.time()
+    _JOB_PROGRESS[prompt_id] = {
+        "total_nodes": max(len(node_types), 1),
+        "node_types": node_types,
+        "sampler_nodes": sampler_nodes,
+        "done_nodes": set(),
+        "current_node": None,
+        "phase": "queued",
+        "node_label": "En file d'attente",
+        "step": 0,
+        "max_steps": 0,
+        "percent": 0,
+        "started_at": None,
+        "updated_at": now,
+    }
+    # Keep registry bounded
+    while len(_JOB_PROGRESS) > _MAX_JOB_PROGRESS:
+        oldest_key = next(iter(_JOB_PROGRESS))
+        _JOB_PROGRESS.pop(oldest_key, None)
+
+
+def _recompute_job_percent(entry: dict[str, Any]) -> int:
+    phase = entry["phase"]
+    if phase == "done":
+        entry["percent"] = 100
+        return 100
+    if phase == "queued":
+        entry["percent"] = 0
+        return 0
+    if phase == "error":
+        return int(entry["percent"])
+
+    if phase == "sampling" or (
+        entry["max_steps"] > 0 and entry.get("current_node") in entry["sampler_nodes"]
+    ):
+        total_samplers = max(len(entry["sampler_nodes"]), 1)
+        done_samplers = sum(
+            1
+            for s in entry["sampler_nodes"]
+            if s in entry["done_nodes"] and s != entry["current_node"]
+        )
+        cur_frac = (entry["step"] / entry["max_steps"]) if entry["max_steps"] > 0 else 0.0
+        pct = 15 + int(round(((done_samplers + min(max(cur_frac, 0.0), 1.0)) / total_samplers) * 77))
+    elif phase == "decoding":
+        pct = 94
+    elif phase == "saving":
+        pct = 97
+    else:
+        if entry["max_steps"] > 0:
+            pct = 20 + int(round(min(max(entry["step"] / entry["max_steps"], 0.0), 1.0) * 70))
+        else:
+            frac = len(entry["done_nodes"]) / max(entry["total_nodes"], 1)
+            if not entry["sampler_nodes"]:
+                pct = 5 + int(round(min(max(frac, 0.0), 1.0) * 80))
+            else:
+                pct = 5 + int(round(min(max(frac, 0.0), 1.0) * 13))
+
+    entry["percent"] = min(99, max(int(entry["percent"]), pct))
+    return int(entry["percent"])
+
+
+def _handle_comfy_ws_event(msg: dict[str, Any]) -> None:
+    global _ACTIVE_PROMPT_ID
+    if not isinstance(msg, dict):
+        return
+    mtype = msg.get("type")
+    data = msg.get("data")
+    if not isinstance(data, dict):
+        return
+
+    pid = data.get("prompt_id")
+    if mtype == "execution_start":
+        if pid:
+            _ACTIVE_PROMPT_ID = str(pid)
+        target_id = str(pid) if pid else _ACTIVE_PROMPT_ID
+        if not target_id or target_id not in _JOB_PROGRESS:
+            return
+        entry = _JOB_PROGRESS[target_id]
+        now = time.time()
+        if entry["started_at"] is None:
+            entry["started_at"] = now
+        entry["updated_at"] = now
+        if entry["phase"] == "queued":
+            entry["phase"] = "loading"
+            entry["node_label"] = "Démarrage GPU"
+        entry["percent"] = max(int(entry["percent"]), 5)
+        return
+
+    target_id = str(pid) if pid else _ACTIVE_PROMPT_ID
+    if not target_id or target_id not in _JOB_PROGRESS:
+        return
+    entry = _JOB_PROGRESS[target_id]
+    now = time.time()
+    entry["updated_at"] = now
+
+    if mtype == "execution_cached":
+        for nid in data.get("nodes") or []:
+            entry["done_nodes"].add(str(nid))
+        _recompute_job_percent(entry)
+    elif mtype == "executing":
+        node = data.get("node")
+        if node is None:
+            entry["current_node"] = None
+            entry["phase"] = "done"
+            entry["node_label"] = "Terminé"
+            entry["percent"] = 100
+        else:
+            if entry["started_at"] is None:
+                entry["started_at"] = now
+            snid = str(node)
+            prev = entry["current_node"]
+            if prev is not None and prev != snid:
+                entry["done_nodes"].add(prev)
+            entry["current_node"] = snid
+            entry["step"] = 0
+            entry["max_steps"] = 0
+            ctype = entry["node_types"].get(snid, "")
+            phase, label = _human_node_label(ctype)
+            entry["phase"] = phase
+            entry["node_label"] = label
+            _recompute_job_percent(entry)
+    elif mtype == "progress":
+        if entry["started_at"] is None:
+            entry["started_at"] = now
+        node = data.get("node")
+        if node is not None:
+            snid = str(node)
+            prev = entry["current_node"]
+            if prev is not None and prev != snid:
+                entry["done_nodes"].add(prev)
+            entry["current_node"] = snid
+            ctype = entry["node_types"].get(snid, "")
+            phase, label = _human_node_label(ctype)
+            entry["phase"] = phase
+            entry["node_label"] = label
+        try:
+            entry["step"] = max(0, int(data.get("value", 0)))
+            entry["max_steps"] = max(0, int(data.get("max", 0)))
+        except (TypeError, ValueError):
+            pass
+        _recompute_job_percent(entry)
+    elif mtype == "progress_state":
+        nodes_state = data.get("nodes")
+        if isinstance(nodes_state, dict):
+            running_nid: str | None = None
+            running_info: dict[str, Any] | None = None
+            for nid, info in nodes_state.items():
+                if not isinstance(info, dict):
+                    continue
+                snid = str(nid)
+                st = info.get("state")
+                if st == "finished":
+                    entry["done_nodes"].add(snid)
+                elif st == "running":
+                    running_nid = snid
+                    running_info = info
+            if running_nid is not None and running_info is not None:
+                if entry["started_at"] is None:
+                    entry["started_at"] = now
+                entry["current_node"] = running_nid
+                ctype = entry["node_types"].get(running_nid, "")
+                phase, label = _human_node_label(ctype)
+                entry["phase"] = phase
+                entry["node_label"] = label
+                try:
+                    entry["step"] = max(0, int(running_info.get("value", 0)))
+                    entry["max_steps"] = max(0, int(running_info.get("max", 0)))
+                except (TypeError, ValueError):
+                    pass
+            _recompute_job_percent(entry)
+    elif mtype == "execution_success":
+        entry["current_node"] = None
+        entry["phase"] = "done"
+        entry["node_label"] = "Terminé"
+        entry["percent"] = 100
+    elif mtype == "execution_error":
+        entry["phase"] = "error"
+        entry["node_label"] = "Erreur"
+
+
+def _comfy_ws_url(comfy_url: str) -> str:
+    base = comfy_url.rstrip("/")
+    if base.startswith("https://"):
+        ws_base = "wss://" + base[len("https://"):]
+    elif base.startswith("http://"):
+        ws_base = "ws://" + base[len("http://"):]
+    else:
+        ws_base = f"ws://{base}"
+    return f"{ws_base}/ws?clientId={PANEL_CLIENT_ID}"
+
+
+async def _comfy_ws_loop(comfy_url: str) -> None:
+    if websockets is None:
+        return
+    backoff = 1.0
+    ws_url = _comfy_ws_url(comfy_url)
+    while True:
+        try:
+            async with websockets.connect(ws_url, ping_interval=20, ping_timeout=20, max_size=None) as ws:
+                backoff = 1.0
+                async for raw in ws:
+                    if isinstance(raw, bytes):
+                        continue
+                    try:
+                        msg = json.loads(raw)
+                    except ValueError:
+                        continue
+                    _handle_comfy_ws_event(msg)
+        except asyncio.CancelledError:
+            raise
+        except Exception:
+            await asyncio.sleep(backoff)
+            backoff = min(backoff * 1.5, 5.0)
+
+
+def _ensure_ws_watcher() -> None:
+    global _WS_TASK, _WS_URL_ACTIVE
+    if websockets is None:
+        return
+    comfy_url = get_comfy_url()
+    try:
+        asyncio.get_running_loop()
+    except RuntimeError:
+        return
+    if _WS_TASK is not None and not _WS_TASK.done() and _WS_URL_ACTIVE == comfy_url:
+        return
+    if _WS_TASK is not None and not _WS_TASK.done():
+        _WS_TASK.cancel()
+    _WS_URL_ACTIVE = comfy_url
+    _WS_TASK = asyncio.create_task(_comfy_ws_loop(comfy_url))
+
+
+def _get_job_progress_snapshot(prompt_id: str, status: str) -> dict[str, Any]:
+    entry = _JOB_PROGRESS.get(prompt_id)
+    now = time.time()
+    if status == "done":
+        elapsed = int(max(0, (entry["updated_at"] - entry["started_at"]))) if (entry and entry.get("started_at")) else 0
+        return {
+            "percent": 100,
+            "step": int(entry["max_steps"]) if entry else 0,
+            "max_steps": int(entry["max_steps"]) if entry else 0,
+            "node_label": "Terminé",
+            "phase": "done",
+            "elapsed_sec": elapsed,
+        }
+    if status == "pending":
+        return {
+            "percent": 0,
+            "step": 0,
+            "max_steps": 0,
+            "node_label": "En file d'attente",
+            "phase": "queued",
+            "elapsed_sec": 0,
+        }
+    if status == "error":
+        elapsed = int(max(0, (now - entry["started_at"]))) if (entry and entry.get("started_at")) else 0
+        return {
+            "percent": int(entry["percent"]) if entry else 0,
+            "step": int(entry["step"]) if entry else 0,
+            "max_steps": int(entry["max_steps"]) if entry else 0,
+            "node_label": "Erreur",
+            "phase": "error",
+            "elapsed_sec": elapsed,
+        }
+    if entry is not None:
+        elapsed = int(max(0, (now - entry["started_at"]))) if entry.get("started_at") else 0
+        pct = int(entry["percent"])
+        label = str(entry["node_label"])
+        phase = str(entry["phase"])
+        if status == "running":
+            pct = max(pct, 5)
+            if phase == "queued":
+                phase = "loading"
+                label = "Démarrage GPU"
+        return {
+            "percent": min(99, pct) if status == "running" else pct,
+            "step": int(entry["step"]),
+            "max_steps": int(entry["max_steps"]),
+            "node_label": label,
+            "phase": phase,
+            "elapsed_sec": elapsed,
+        }
+    return {
+        "percent": 5 if status == "running" else 0,
+        "step": 0,
+        "max_steps": 0,
+        "node_label": "Démarrage GPU" if status == "running" else "En file d'attente",
+        "phase": "loading" if status == "running" else "queued",
+        "elapsed_sec": 0,
+    }
+
+
 @app.post("/api/run/{module_id}", dependencies=[Depends(require_auth)])
 async def api_run(module_id: str, request: Request) -> dict[str, Any]:
     try:
@@ -280,7 +635,7 @@ async def api_run(module_id: str, request: Request) -> dict[str, Any]:
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
-    client_id = f"atelier-{uuid.uuid4().hex[:12]}"
+    _ensure_ws_watcher()
     comfy_url = get_comfy_url()
     prompt_ids: list[str] = []
 
@@ -289,7 +644,7 @@ async def api_run(module_id: str, request: Request) -> dict[str, Any]:
             for wf in workflows:
                 resp = await client.post(
                     f"{comfy_url}/prompt",
-                    json={"prompt": wf, "client_id": client_id},
+                    json={"prompt": wf, "client_id": PANEL_CLIENT_ID},
                 )
                 body = resp.json() if resp.content else {}
                 if resp.status_code >= 400 or body.get("error") or body.get("node_errors"):
@@ -298,7 +653,8 @@ async def api_run(module_id: str, request: Request) -> dict[str, Any]:
                 pid = body.get("prompt_id")
                 if not pid:
                     raise HTTPException(status_code=502, detail="ComfyUI n'a pas retourné de prompt_id.")
-                prompt_ids.append(pid)
+                _register_job_progress(str(pid), wf)
+                prompt_ids.append(str(pid))
     except HTTPException:
         raise
     except httpx.HTTPError as exc:
@@ -306,7 +662,7 @@ async def api_run(module_id: str, request: Request) -> dict[str, Any]:
 
     return {
         "module": module_id,
-        "client_id": client_id,
+        "client_id": PANEL_CLIENT_ID,
         "count": len(prompt_ids),
         "prompt_ids": prompt_ids,
     }
@@ -362,6 +718,7 @@ async def api_job(prompt_id: str) -> dict[str, Any]:
     except ValueError as exc:
         raise HTTPException(status_code=400, detail="Identifiant de job invalide.") from exc
 
+    _ensure_ws_watcher()
     comfy_url = get_comfy_url()
     try:
         async with httpx.AsyncClient(timeout=10.0) as client:
@@ -379,12 +736,14 @@ async def api_job(prompt_id: str) -> dict[str, Any]:
                         "outputs": [],
                         "texts": [],
                         "messages": status_info.get("messages", []),
+                        "progress": _get_job_progress_snapshot(prompt_id, "error"),
                     }
                 return {
                     "prompt_id": prompt_id,
                     "status": "done",
                     "outputs": _collect_outputs(entry, prompt_id),
                     "texts": _collect_texts(entry),
+                    "progress": _get_job_progress_snapshot(prompt_id, "done"),
                 }
 
             queue_resp = await client.get(f"{comfy_url}/queue")
@@ -395,7 +754,12 @@ async def api_job(prompt_id: str) -> dict[str, Any]:
 
             for item in running:
                 if len(item) > 1 and item[1] == prompt_id:
-                    return {"prompt_id": prompt_id, "status": "running", "outputs": []}
+                    return {
+                        "prompt_id": prompt_id,
+                        "status": "running",
+                        "outputs": [],
+                        "progress": _get_job_progress_snapshot(prompt_id, "running"),
+                    }
             for idx, item in enumerate(pending):
                 if len(item) > 1 and item[1] == prompt_id:
                     return {
@@ -403,11 +767,17 @@ async def api_job(prompt_id: str) -> dict[str, Any]:
                         "status": "pending",
                         "position": idx + 1,
                         "outputs": [],
+                        "progress": _get_job_progress_snapshot(prompt_id, "pending"),
                     }
     except httpx.HTTPError as exc:
         raise HTTPException(status_code=502, detail=f"ComfyUI injoignable : {exc}") from exc
 
-    return {"prompt_id": prompt_id, "status": "unknown", "outputs": []}
+    return {
+        "prompt_id": prompt_id,
+        "status": "unknown",
+        "outputs": [],
+        "progress": _get_job_progress_snapshot(prompt_id, "unknown"),
+    }
 
 
 @app.get("/api/gallery", dependencies=[Depends(require_auth)])

@@ -474,3 +474,80 @@ def test_dataset_save_and_training_runner(mock_comfy_url, monkeypatch, tmp_path)
     assert (loras_dir / "maya_v1.safetensors").read_bytes() == b"MOCK_LORA_BYTES"
     assert "Mock Krea 2 LoRA training completed!" in final_status["logs"]
 
+
+def test_job_progress_ws_events_and_api(mock_comfy_url, monkeypatch):
+    monkeypatch.setenv("COMFY_URL", mock_comfy_url)
+    monkeypatch.setenv("PANEL_PASSWORD", "")
+
+    pid_single = "test-prog-single-1"
+    wf_single = {
+        "1": {"class_type": "UNETLoader", "inputs": {}},
+        "13": {"class_type": "KSampler", "inputs": {}},
+        "14": {"class_type": "VAEDecode", "inputs": {}},
+        "15": {"class_type": "SaveImage", "inputs": {}},
+    }
+    server._register_job_progress(pid_single, wf_single)
+    server._handle_comfy_ws_event({"type": "execution_start", "data": {"prompt_id": pid_single}})
+    assert server._get_job_progress_snapshot(pid_single, "running")["percent"] >= 5
+
+    server._handle_comfy_ws_event({"type": "executing", "data": {"prompt_id": pid_single, "node": "1"}})
+    snap_load = server._get_job_progress_snapshot(pid_single, "running")
+    assert snap_load["node_label"] == "Chargement du modèle"
+
+    server._handle_comfy_ws_event({"type": "executing", "data": {"prompt_id": pid_single, "node": "13"}})
+    server._handle_comfy_ws_event(
+        {"type": "progress", "data": {"prompt_id": pid_single, "node": "13", "value": 4, "max": 8}}
+    )
+    snap_mid = server._get_job_progress_snapshot(pid_single, "running")
+    assert snap_mid["node_label"] == "Génération GPU"
+    assert snap_mid["step"] == 4
+    assert snap_mid["max_steps"] == 8
+    assert 45 <= snap_mid["percent"] <= 60
+
+    server._handle_comfy_ws_event({"type": "executing", "data": {"prompt_id": pid_single, "node": None}})
+    snap_done = server._get_job_progress_snapshot(pid_single, "done")
+    assert snap_done["percent"] == 100
+    assert snap_done["node_label"] == "Terminé"
+
+    # 2-stage MoE progress_state (ComfyUI 0.50+)
+    pid_moe = "test-prog-moe-2"
+    wf_moe = {
+        "1": {"class_type": "UNETLoader", "inputs": {}},
+        "13": {"class_type": "KSamplerAdvanced", "inputs": {}},
+        "14": {"class_type": "KSamplerAdvanced", "inputs": {}},
+        "15": {"class_type": "VAEDecode", "inputs": {}},
+    }
+    server._register_job_progress(pid_moe, wf_moe)
+    server._handle_comfy_ws_event({"type": "execution_start", "data": {"prompt_id": pid_moe}})
+    server._handle_comfy_ws_event(
+        {
+            "type": "progress_state",
+            "data": {
+                "prompt_id": pid_moe,
+                "nodes": {
+                    "13": {"value": 4, "max": 4, "state": "finished"},
+                    "14": {"value": 2, "max": 4, "state": "running"},
+                },
+            },
+        }
+    )
+    snap_moe = server._get_job_progress_snapshot(pid_moe, "running")
+    assert snap_moe["node_label"] == "Génération GPU"
+    assert snap_moe["step"] == 2
+    assert snap_moe["max_steps"] == 4
+    assert snap_moe["percent"] >= 65
+
+    # Verify /api/jobs/{pid} returns progress dict
+    client = TestClient(server.app)
+    run_resp = client.post(
+        "/api/run/image",
+        json={"prompt": "test portrait progress", "batch_size": 1},
+    )
+    assert run_resp.status_code == 200
+    real_pid = run_resp.json()["prompt_ids"][0]
+    job_resp = client.get(f"/api/jobs/{real_pid}")
+    assert job_resp.status_code == 200
+    jdata = job_resp.json()
+    assert "progress" in jdata
+    for key in ("percent", "step", "max_steps", "node_label", "phase", "elapsed_sec"):
+        assert key in jdata["progress"]

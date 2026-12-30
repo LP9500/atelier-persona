@@ -65,11 +65,24 @@
 
       <!-- Barre de progression des tâches en cours -->
       <section class="job-strip" id="job-strip" aria-live="polite" hidden>
-        <div class="job-strip-info">
-          <strong id="job-strip-label">Génération en cours…</strong>
-          <span id="job-strip-detail">En attente de ComfyUI</span>
+        <div class="job-strip-head">
+          <div class="job-strip-info">
+            <strong id="job-strip-label">Génération en cours…</strong>
+            <span id="job-strip-detail">En attente de ComfyUI</span>
+          </div>
+          <span class="job-strip-percent" id="job-strip-percent">0 %</span>
         </div>
-        <progress id="job-progress" max="100" value="0">0%</progress>
+        <div
+          class="job-progress-track"
+          id="job-progress"
+          role="progressbar"
+          aria-label="Progression de la génération"
+          aria-valuemin="0"
+          aria-valuemax="100"
+          aria-valuenow="0"
+        >
+          <div class="job-progress-fill" id="job-progress-fill"></div>
+        </div>
       </section>
 
       <main id="main-content" class="main-content" tabindex="-1"></main>
